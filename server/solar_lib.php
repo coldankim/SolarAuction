@@ -656,7 +656,9 @@ function sl_research($q, $pick = null, $pnu = null) {
 // ---------------------------------------------------------------- 리·동 가능 범위 (지도)
 // 리(동) 경계 안을 20m 안팎 칸으로 나눠, 칸마다 주거 이격(9.18 전후)과 9.18 이전 도로 이격을 만족하는지 칠한다.
 // 칸 값: 0 경계 밖 · 1 지금도 이격 미달 · 2 9.18로 새로 가능 · 3 원래 가능 (이전 기준을 모르면 1/3 만)
-define('SL_ZONE_BLDG', 8000);  // 리 둘레 건물이 이보다 많으면 도심으로 보고 칠하지 않음
+//        4 주거·상업지역 (이격과 무관하게 곤란) · 5 공업지역이고 이격은 충족 (조례 따라 다름)
+define('SL_ZONE_BLDG', 8000);  // 리 둘레 건물이 이보다 많으면 계산이 너무 오래 걸려 칠하지 않음
+define('SL_ZONE_USE', 3000);   // 리 둘레 용도지역 조각이 이보다 많으면 받지 않음
 
 function sl_dp($pts, $tol) {  // Douglas-Peucker (반복형)
     $n = count($pts);
@@ -732,6 +734,29 @@ function sl_stamp(&$s, $w, $h, $cx, $cy, $R) {
         for ($i = $i0; $i <= $i1; $i++) $s[$row + $i] = '1';
     }
 }
+// 경계 고리들 안쪽 칸을 $v 로 채운다 (가로줄마다 경계와 만나는 점 사이)
+function sl_fill(&$s, $w, $h, $x0, $y1, $dlon, $dlat, $rings, $v) {
+    $rows = array();  // 용도지역 조각은 점이 많아 변마다 지나는 가로줄에만 넣는다
+    foreach ($rings as $r) {
+        $n = count($r);
+        for ($k = 0; $k < $n; $k++) {
+            $p = $r[$k]; $q = $r[($k + 1) % $n];
+            if ($p[1] == $q[1]) continue;
+            $j0 = max(0, (int)ceil(($y1 - max($p[1], $q[1])) / $dlat - 0.5)); $j1 = min($h - 1, (int)floor(($y1 - min($p[1], $q[1])) / $dlat - 0.5));
+            for ($j = $j0; $j <= $j1; $j++) {
+                $lat = $y1 - ($j + 0.5) * $dlat;
+                if (($p[1] > $lat) != ($q[1] > $lat)) $rows[$j][] = $p[0] + ($lat - $p[1]) * ($q[0] - $p[0]) / ($q[1] - $p[1]);
+            }
+        }
+    }
+    foreach ($rows as $j => $xs) {
+        sort($xs);
+        for ($k = 0; $k + 1 < count($xs); $k += 2) {
+            $i0 = max(0, (int)ceil(($xs[$k] - $x0) / $dlon - 0.5)); $i1 = min($w - 1, (int)floor(($xs[$k + 1] - $x0) / $dlon - 0.5));
+            for ($i = $i0; $i <= $i1; $i++) $s[$j * $w + $i] = $v;
+        }
+    }
+}
 function sl_zone($cd) {
     $a = sl_area_geom($cd);
     if (!$a) return array('ok' => false, 'error' => '경계를 찾지 못했습니다');
@@ -742,7 +767,7 @@ function sl_zone($cd) {
     $before = sl_rule_before($sido, $sgg);
     if ($before && !$before['tiers'] && !$before['roads']) $before = null;
     $sig = function ($ts) { return implode(',', array_map(function ($t) { return "{$t['houses']}:{$t['m']}"; }, $ts)); };
-    $key = "$cd|" . $sig($rule['tiers']) . ($before ? '|' . $sig($before['tiers']) . '|' .
+    $key = "$cd|u1|" . $sig($rule['tiers']) . ($before ? '|' . $sig($before['tiers']) . '|' .
         implode(',', array_map(function ($r) { return "{$r['kind']}:{$r['m']}"; }, $before['roads'])) : '');
     $hit = sl_cache_get('zone', $key, 30 * 86400);
     if ($hit !== null) return $hit;
@@ -756,23 +781,8 @@ function sl_zone($cd) {
     $w = (int)ceil(($maxx - $minx) / $dlon); $h = (int)ceil(($maxy - $miny) / $dlat);
     $base = array('ok' => true, 'cd' => $cd, 'n' => $a['n'], 'key' => $rule['key'], 'now' => $rule['basis'],
         'before' => $before ? $before['basis'] : null, 'uncertain' => $before ? $before['uncertain'] : false);
-    // 경계 안 (가로줄마다 경계와 만나는 점 사이를 채움)
     $in = str_repeat('0', $w * $h);
-    for ($j = 0; $j < $h; $j++) {
-        $lat = $maxy - ($j + 0.5) * $dlat; $xs = array();
-        foreach ($a['r'] as $r) {
-            $n = count($r);
-            for ($k = 0; $k < $n; $k++) {
-                $p = $r[$k]; $q = $r[($k + 1) % $n];
-                if (($p[1] > $lat) != ($q[1] > $lat)) $xs[] = $p[0] + ($lat - $p[1]) * ($q[0] - $p[0]) / ($q[1] - $p[1]);
-            }
-        }
-        sort($xs);
-        for ($k = 0; $k + 1 < count($xs); $k += 2) {
-            $i0 = max(0, (int)ceil(($xs[$k] - $minx) / $dlon - 0.5)); $i1 = min($w - 1, (int)floor(($xs[$k + 1] - $minx) / $dlon - 0.5));
-            for ($i = $i0; $i <= $i1; $i++) $in[$j * $w + $i] = '1';
-        }
-    }
+    sl_fill($in, $w, $h, $minx, $maxy, $dlon, $dlat, $a['r'], '1');
     $toG = function ($p) use ($minx, $maxy, $dlon, $dlat) { return array(($p[0] - $minx) / $dlon, ($maxy - $p[1]) / $dlat); };
     // 주택 (01 단독, 02 공동). 이전 기준 거리까지 넉넉히 받는다
     $far = max($rule['limit'], $before ? $before['limit'] : 0);
@@ -847,16 +857,31 @@ function sl_zone($cd) {
             }
         }
     }
-    $g = ''; $cnt = array(0, 0, 0, 0);
+    // 용도지역 (도시지역만 이 층에 있음). 공업을 먼저 칠해 겹치면 주거·상업이 이긴다
+    $use = str_repeat('0', $w * $h); $useFail = false;
+    try {
+        $ufs = sl_box_features('LT_C_UQ111', sprintf('BOX(%.6f,%.6f,%.6f,%.6f)', $minx, $miny, $maxx, $maxy), SL_ZONE_USE);
+        if ($ufs === null) $useFail = true;
+        foreach (array(array('/공업지역/u', '5'), array('/주거지역|상업지역/u', '4')) as $U) {
+            foreach ($ufs ?: array() as $f) {
+                if (!preg_match($U[0], (string)@$f['properties']['uname'])) continue;
+                $ug = @$f['geometry'];  // 조각 안의 구멍(다른 용도지역)은 빼야 해서 sl_rings 대신 조각별로 채운다
+                foreach (@$ug['type'] === 'Polygon' ? array($ug['coordinates']) : (array)@$ug['coordinates'] as $poly) sl_fill($use, $w, $h, $minx, $maxy, $dlon, $dlat, $poly, $U[1]);
+            }
+        }
+    } catch (SolarErr $ex) { $useFail = true; }
+    $g = ''; $cnt = array(0, 0, 0, 0, 0, 0);
     for ($k = 0, $N = $w * $h; $k < $N; $k++) {
-        $v = $in[$k] === '0' ? 0 : ($bn[$k] === '1' ? 1 : ($before && $bb[$k] === '1' ? 2 : 3));
+        $v = $in[$k] === '0' ? 0 : ($use[$k] === '4' ? 4 : ($bn[$k] === '1' ? 1 : ($use[$k] === '5' ? 5 : ($before && $bb[$k] === '1' ? 2 : 3))));
         $g .= $v; $cnt[$v]++;
     }
     $ha = $cs * $cs / 10000;
     $res = array_merge($base, array('urban' => false, 'cs' => $cs, 'x0' => round($minx, 7), 'y1' => round($maxy, 7),
         'dlon' => $dlon, 'dlat' => $dlat, 'w' => $w, 'h' => $h, 'g' => $g, 'houses' => $nh, 'roadNote' => $roadNote,
-        'ha' => array('blocked' => round($cnt[1] * $ha, 1), 'new' => round($cnt[2] * $ha, 1), 'ok' => round($cnt[3] * $ha, 1))));
-    sl_cache_put('zone', $key, $res);
+        'useFail' => $useFail,
+        'ha' => array('blocked' => round($cnt[1] * $ha, 1), 'new' => round($cnt[2] * $ha, 1), 'ok' => round($cnt[3] * $ha, 1),
+                      'use' => round($cnt[4] * $ha, 1), 'ind' => round($cnt[5] * $ha, 1))));
+    if (!$useFail) sl_cache_put('zone', $key, $res);  // 용도지역을 못 받았으면 다음에 다시 계산
     return $res;
 }
 // 리(동)의 한전 계통 여유 (한전 자료가 대부분 리 단위라 번지마다 따로 묻지 않는다, 20시간 보관)
