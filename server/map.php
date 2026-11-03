@@ -16,7 +16,7 @@ function map_json($v, $code = 200) {
 }
 
 if (isset($_GET['data'])) {
-    sa_require_api('main');
+    sa_require_api('research');
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: private, max-age=3600');
     if (extension_loaded('zlib')) ob_start('ob_gzhandler');
@@ -25,7 +25,7 @@ if (isset($_GET['data'])) {
     exit;
 }
 if (isset($_GET['cells']) || isset($_GET['at']) || isset($_GET['areas']) || isset($_GET['zone'])) {
-    sa_require_api('main');
+    sa_require_api('research');
     header('Cache-Control: no-store');
     if (extension_loaded('zlib')) ob_start('ob_gzhandler');  // 필지 경계가 커서 압축 (호스팅이 자동 압축 안 함)
     require $APP . '/solar_lib.php';
@@ -65,7 +65,7 @@ if (isset($_GET['cells']) || isset($_GET['at']) || isset($_GET['areas']) || isse
         map_json(array('ok' => false, 'error' => '조회 오류: ' . $e->getMessage()), 502);
     }
 }
-sa_require_page('main', '시군 지도');
+sa_require_page('research', '시군 지도');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 readfile($APP . '/view_map.html');
