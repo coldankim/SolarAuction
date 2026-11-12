@@ -15,4 +15,13 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
     -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName "SolarAuction" -Description "태양광 경매 공매 알림 (pc_run.py)" `
     -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-Get-ScheduledTask -TaskName "SolarAuction" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime
+
+# 매주 월요일 12:40 폴더 전체 백업 (backup.ps1 → 내 드라이브\Backup\Solar_Notice_backup)
+$bAction = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $dir `
+    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $dir 'backup.ps1')`""
+$bTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At "12:40"
+$bSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 3) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName "SolarAuction_Backup" -Description "태양광 경매 공매 알림 폴더 백업 (backup.ps1)" `
+    -Action $bAction -Trigger $bTrigger -Settings $bSettings -Force | Out-Null
+Get-ScheduledTask -TaskName "SolarAuction*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime
