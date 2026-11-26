@@ -153,7 +153,7 @@ def update_env(path, key, value):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    os.replace(tmp, path)  # 쓰는 도중 끊겨도 원본이 깨지지 않게
+    kepco.safe_replace(tmp, path)  # 쓰는 도중 끊겨도 원본이 깨지지 않게
 
 
 def save_refresh_token(secret_path, new_rt):
@@ -631,7 +631,7 @@ def write_json(path, obj, indent=1):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=indent)
-    os.replace(tmp, path)
+    kepco.safe_replace(tmp, path)
 
 
 def is_notified(s):

@@ -9,6 +9,7 @@
 """
 import json
 import os
+from kepco import safe_replace  # 구글 드라이브에서 파일 교체가 거부될 때 대비
 import re
 import time
 import urllib.error
@@ -174,5 +175,5 @@ def fetch_regions(regions, refresh_hours, log):
     tmp = CACHE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"t": time.time(), "regions": sig, "items": items}, f, ensure_ascii=False)
-    os.replace(tmp, CACHE_FILE)
+    safe_replace(tmp, CACHE_FILE)
     return items

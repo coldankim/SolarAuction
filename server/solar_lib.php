@@ -217,6 +217,13 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
     $key = implode('|', array($metro, $city, $emd, $li, $jibun));
     $hit = sl_cache_get('kepco', $key, 20 * 3600);
     if ($hit !== null) return $hit;
+    // 한전이 응답하지 않으면(접속 차단·중단) 10분 동안은 바로 넘어간다. 예전에 받아 둔 값이 있으면 그것을 쓴다
+    $old = sl_cache_get('kepco', $key, 90 * 86400);
+    $down = sl_cache_get('kepco_down', 'x', 600);
+    if ($down !== null) {
+        if ($old !== null) return $old;
+        throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단, ' . $down . '부터)');
+    }
     static $last = 0;
     $gap = 1.0 - (microtime(true) - $last);  // 한전은 연속 호출이 빠르면 끊는다
     if ($gap > 0) usleep(intval($gap * 1e6));
@@ -225,7 +232,13 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
     $p = array('metroCd' => $metro, 'cityCd' => $city, 'addrLidong' => $emd, 'apiKey' => $e['KEPCO_API_KEY'], 'returnType' => 'json');
     if ($li) $p['addrLi'] = $li;
     if ($jibun) $p['addrJibun'] = $jibun;
-    list($code, $body) = sl_http(SL_KEPCO, $p, '*/*', array(0, 3, 8));
+    try {
+        list($code, $body) = sl_http(SL_KEPCO, $p, '*/*', array(0, 3));
+    } catch (SolarErr $ex) {
+        sl_cache_put('kepco_down', 'x', date('m/d H:i'));
+        if ($old !== null) return $old;
+        throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단 추정)');
+    }
     if ($code == 404) { $rows = array(); }
     elseif ($code != 200) throw new SolarErr("한전 API 오류 $code");
     else {
@@ -626,7 +639,7 @@ function sl_research($q, $pick = null, $pnu = null) {
         list($level, $rows) = $emd ? sl_kepco_lookup(substr($pnu, 0, 2), substr($pnu, 2, 3), $emd, $li, $pnu[10] === '1' ? $jibun : null) : array(null, array());
         $grid = sl_kepco_summary($level, $rows, $min, $good);
     } catch (SolarErr $ex) {
-        $grid = array('grade' => 'error', 'label' => '계통 조회 실패', 'error' => $ex->getMessage());
+        $grid = array('grade' => 'error', 'label' => strpos($ex->getMessage(), '한전 서버') === 0 ? '한전 접속 안 됨' : '계통 조회 실패', 'error' => $ex->getMessage());
     }
     try { $land = sl_screen(sl_zones($pnu)); }
     catch (SolarErr $ex) { $land = array('grade' => 'error', 'label' => '용도 조회 실패', 'error' => $ex->getMessage(), 'zones' => array()); }
@@ -897,7 +910,7 @@ function sl_zone_grid($cd, $n) {
         list($level, $rows) = sl_kepco_lookup(substr($cd, 0, 2), substr($cd, 2, 3), $emd, $li, null);
         $g = sl_kepco_summary($level, $rows, $min, $good);
     } catch (SolarErr $ex) {
-        $g = array('grade' => 'error', 'label' => '계통 조회 실패');
+        $g = array('grade' => 'error', 'label' => strpos($ex->getMessage(), '한전 서버') === 0 ? '한전 접속 안 됨 (한전 측 중단)' : '계통 조회 실패');
     }
     unset($g['lineList']);
     return array_merge($g, array('minKw' => $min, 'goodKw' => $good));

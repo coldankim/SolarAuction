@@ -16,6 +16,8 @@ import subprocess
 import sys
 import time
 
+import kepco  # safe_replace
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 from deploy_server import read_env  # noqa: E402
@@ -101,7 +103,7 @@ def set_local_secret(key, val):
         out.append(f"{key}={val}")
     with open(p + ".tmp", "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    os.replace(p + ".tmp", p)
+    kepco.safe_replace(p + ".tmp", p)
 
 
 def pull_all(ftp):

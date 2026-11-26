@@ -7,6 +7,7 @@
 """
 import json
 import os
+from kepco import safe_replace  # 구글 드라이브에서 파일 교체가 거부될 때 대비
 import re
 import time
 import urllib.error
@@ -69,7 +70,7 @@ class Landuse:
         tmp = CACHE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.cache, f, ensure_ascii=False)
-        os.replace(tmp, CACHE_FILE)
+        safe_replace(tmp, CACHE_FILE)
 
     def _get(self, url, params):
         params = {**params, "key": self.key, "domain": self.domain}

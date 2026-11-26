@@ -19,12 +19,32 @@ CODE_PATH = "openapi/v1/commonCode.do"
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kepco_cache.json")
 CACHE_TTL = 20 * 3600  # 같은 주소는 하루 한 번만 조회
 MIN_INTERVAL = 1.0  # 초. 한전 API 연속 호출 제한 대응
+STALE_TTL = 90 * 86400  # 한전이 응답하지 않을 때 대신 쓸 예전 조회 결과 보관 기간
 
 LEVEL_NAME = {"jibun": "지번", "li": "리 단위", "emd": "읍면동 단위"}
 
 
 class KepcoError(Exception):
     pass
+
+
+def safe_replace(tmp, path):
+    """tmp → path 교체. 구글 드라이브·TeraBox가 파일을 잡고 있으면 거부되므로 잠깐씩 기다렸다 다시,
+    끝내 안 되면 내용을 직접 덮어쓴다."""
+    for _ in range(10):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(1)
+    with open(tmp, "rb") as f:
+        data = f.read()
+    with open(path, "wb") as f:
+        f.write(data)
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
 
 
 class Kepco:
@@ -39,14 +59,15 @@ class Kepco:
                 self.cache = json.load(f)
         self.calls = 0
         self._last = 0.0
+        self.down = None  # 한전 서버가 응답하지 않으면 그 이유. 이번 실행에서는 더 묻지 않는다
 
     def save(self):
         now = time.time()
-        self.cache = {k: v for k, v in self.cache.items() if now - v["t"] < CACHE_TTL}
+        self.cache = {k: v for k, v in self.cache.items() if now - v["t"] < STALE_TTL}
         tmp = CACHE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.cache, f, ensure_ascii=False)
-        os.replace(tmp, CACHE_FILE)
+        safe_replace(tmp, CACHE_FILE)
 
     def _query(self, metro, city, emd, li=None, jibun=None):
         """한 번 조회. 데이터 없으면 [] (한전은 404로 응답), 통신 오류면 KepcoError."""
@@ -60,7 +81,12 @@ class Kepco:
             params["addrLi"] = li
         if jibun:
             params["addrJibun"] = jibun
-        rows = self._get(DGEN_PATH, params)
+        try:
+            rows = self._get(DGEN_PATH, params)
+        except KepcoError:
+            if hit:  # 한전이 안 될 때는 예전 결과라도 쓴다
+                return hit["rows"]
+            raise
         self.cache[key] = {"t": time.time(), "rows": rows}
         return rows
 
@@ -72,11 +98,17 @@ class Kepco:
 
     def _get(self, path, params):
         # 한전은 연속 호출이 빠르면 401이나 연결 끊김으로 응답한다 → 호출 간격을 두고, 쉬었다가 재시도
+        if self.down:
+            raise KepcoError(f"한전 서버 접속 안 됨 (이번 실행 중 건너뜀): {self.down}")
         url = self._url(path, params)
         # 한전은 Accept: application/json 이면 406, 중계 호스팅은 Accept 없으면 403 → */*
         req = urllib.request.Request(url, headers={"Accept": "*/*", "User-Agent": "SolarAuction/1.0"})
         last = ""
+        conn_fail = 0
         for wait in (0, 5, 15, 30):
+            if conn_fail >= 2:  # 연결 자체가 두 번 안 되면 한전 측 중단으로 보고 그만 묻는다
+                self.down = last
+                raise KepcoError(f"한전 서버 접속 안 됨: {last}")
             if wait:
                 time.sleep(wait)
             gap = MIN_INTERVAL - (time.time() - self._last)
@@ -95,6 +127,7 @@ class Kepco:
                 last = f"HTTP {e.code}"
             except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
                 last = str(e)  # 연결 끊김·시간 초과 → 재시도
+                conn_fail += 1
             except ValueError as e:
                 raise KepcoError(f"한전 API 응답 해석 실패: {e}")
         raise KepcoError(f"한전 API 접속 실패 (재시도 4회): {last}")
