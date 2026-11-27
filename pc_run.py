@@ -8,6 +8,7 @@
 Windows 작업 스케줄러가 2시간마다 부른다 (pc_task_install.ps1).
 웹 화면에서 바꾼 조회 설정(settings.json)은 실행 때마다 서버에서 받아 온다.
 실행 기록: logs/pc_run.log
+실행 폴더는 C:/Solar_Notice. 끝날 때마다 mirror.py 로 네이버 웍스 드라이브(W:/내 드라이브/Solar_Notice)에 사본을 맞춘다.
 """
 import ftplib
 import io
@@ -176,6 +177,12 @@ def main():
         log("서버로 올림: " + ", ".join(n for n in UPLOAD if os.path.exists(os.path.join(BASE, n))))
     finally:
         ftp.close()
+    try:
+        import mirror
+        n, bad = mirror.mirror()
+        log(f"웍스 드라이브 사본: {n}개 복사" + (f", 실패 {len(bad)}개: {', '.join(bad[:5])}" if bad else ""))
+    except Exception as e:  # 사본은 보관용이라 실패해도 수집 결과에는 영향 없음
+        log(f"웍스 드라이브 사본 실패: {type(e).__name__}: {e}")
 
 
 if __name__ == "__main__":
