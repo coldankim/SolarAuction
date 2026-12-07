@@ -361,11 +361,8 @@ def onbid_fetch(env, sido, sgg):
     return items
 
 
-def collect(env):
-    """모든 관심 지역 조회 → 물건번호별로 가장 가까운 회차 1행만 남김."""
-    regions = parse_regions(env.get("REGIONS", ""))
-    if not regions:
-        raise AlertError("config.env에 REGIONS를 설정하세요. 예) REGIONS=경기도:화성시;경기도:평택시")
+def pick_rounds(rows, found):
+    """온비드 행(회차 포함) → 물건번호별로 가장 가까운 회차 1행만 found에 남김. (물건 검색 수집도 같이 씀)"""
     now_key = now_kst().strftime("%Y%m%d%H%M")
 
     def round_key(it):
@@ -374,14 +371,23 @@ def collect(env):
             return (0, b)  # 앞으로 열릴 회차 우선, 그중 가장 이른 것
         return (1, f"{999999999999 - int(b):012d}" if b.isdigit() else b)  # 없으면 가장 최근 회차
 
+    for it in rows:
+        no = str(it.get("onbidCltrno"))
+        if no not in found or round_key(it) < round_key(found[no]):
+            found[no] = it
+    return found
+
+
+def collect(env):
+    """모든 관심 지역 조회 → 물건번호별로 가장 가까운 회차 1행만 남김."""
+    regions = parse_regions(env.get("REGIONS", ""))
+    if not regions:
+        raise AlertError("config.env에 REGIONS를 설정하세요. 예) REGIONS=경기도:화성시;경기도:평택시")
     found = {}
     for sido, sgg in regions:
         rows = onbid_fetch(env, sido, sgg)
         log(f"조회 {sido} {sgg or '(전체)'}: {len(rows)}행(회차 포함)")
-        for it in rows:
-            no = str(it.get("onbidCltrno"))
-            if no not in found or round_key(it) < round_key(found[no]):
-                found[no] = it
+        pick_rounds(rows, found)
     if (env.get("COURT_ENABLED") or "Y").upper() != "N":
         try:
             found.update(courtauction.fetch_regions(regions, float(env.get("COURT_REFRESH_HOURS") or 10), log))
