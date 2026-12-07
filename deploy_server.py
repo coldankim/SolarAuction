@@ -133,14 +133,16 @@ def main():
 
     for lib in ("auth.php", "solar_lib.php"):  # 앱 폴더용 PHP (비밀번호 확인·태양광 판정 엔진)
         put(open(os.path.join(BASE, "server", lib), "rb").read(), f"{APP}/{lib}")
-    for name in ("index.html", "research.html", "map.html"):  # 화면은 앱 폴더에 두고 PHP가 비밀번호 확인 후 내보낸다
+    for name in ("index.html", "research.html", "map.html",
+                 "search.html"):  # 화면은 앱 폴더에 두고 PHP가 비밀번호 확인 후 내보낸다
         put(open(os.path.join(BASE, "docs", name), "rb").read(), f"{APP}/view_{name}")
 
     put(open(os.path.join(BASE, "sgg_map.json"), "rb").read(), APP + "/sgg_map.json")  # 시군 지도 (ordin/build_map.py)
     put(f"<?php return __DIR__ . '/{app_name}';\n".encode("utf-8"), "/public_html/app_path.php")
     put(open(os.path.join(BASE, "docs", "style.css"), "rb").read(), "/public_html/style.css")
     for name in ("trigger.php", "settings.php", "index.php", "research.php", "research_api.php", "data.php",
-                 "favorites.php", "fav_api.php", "map.php"):
+                 "favorites.php", "fav_api.php", "map.php",
+                 "search.php"):
         put(open(os.path.join(BASE, "server", name), "rb").read(), f"/public_html/{name}")
     # 화면 데이터: 예전 공개 파일(data.json)이 있으면 앱 폴더로 옮긴다
     if with_data:

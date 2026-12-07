@@ -28,11 +28,13 @@
      1) 서버에서 settings.json(웹 화면에서 바꾼 조회 지역 등) 받기 (FTP)
      2) onbid_alert.py 실행 → 온비드·법원경매 수집, 한전·브이월드 판정, 알림 전송, dash_data.json 생성
      3) 결과·기록·캐시를 서버(아이비호스팅)로 올리기 (FTP)
+     3-1) search_collect.py → 물건 검색 페이지용 전국 경매·공매 데이터 (오래된 지역부터 10분까지), 바뀐 srch_*.json만 올리기
      4) mirror.py → 네이버 웍스 드라이브에 사본 (바뀐 파일만, 한 개씩, 해시 확인)
 
 [아이비호스팅 https://solarnitice.ivyro.net (PHP만 동작)]
    index.php      대시보드 (비밀번호: main)
    favorites.php  찜 목록
+   search.php     경매·공매 물건 검색 (태양광과 무관, 전국 부동산 전체, 비밀번호: main)
    research.php   주소 하나 직접 조사 (비밀번호: research) → research_api.php → solar_lib.php
    map.php        시군 조례 지도·리별 가능 범위·번지별 판정 (비밀번호: research)
    settings.php   조회 설정 저장 (SETTINGS_PASSWORD)
@@ -67,6 +69,7 @@
 | `setback.py` | 주거지·도로 이격 측정, 9.18 전후 비교 |
 | `research.py` | 주소 하나 판정 (CLI). 서버판은 `server/solar_lib.php` |
 | `cheongyak_collect.py` | 청약 정보 수집 (청약홈 분양정보·경쟁률, LH 분양임대공고) → `cy_data.json`. pc_run.py가 알림 수집 뒤 부름(3시간 간격). 캐시 `cy_cache.json`. `--check`로 API 신청 상태 확인, `--force`로 바로 수집 |
+| `search_collect.py` | 물건 검색 페이지 데이터. 온비드는 시도, 법원경매는 시군구 단위로 `SEARCH_REFRESH_HOURS`(24)마다 새로 조회, 한 실행 `SEARCH_BUDGET_MIN`(10분)·온비드 하루 `SEARCH_ONBID_MAX_CALLS`(400)회까지. 상태 `search_state.json`, 결과 `search_out/srch_<시도코드>.json`·`srch_meta.json`. `--status`로 지역별 조회 시각 |
 | `mirror.py` | 웍스 드라이브 사본. `python mirror.py --all` 이면 전체 해시 비교 |
 | `backup.ps1` | 주간 전체 백업 (robocopy, 한 스레드) |
 | `pc_task_install.ps1` | 작업 스케줄러 두 개 등록 |
@@ -85,6 +88,7 @@
 | `index.php`, `favorites.php`, `data.php`, `fav_api.php` | 대시보드·찜 |
 | `research.php`, `research_api.php` | 주소 조사 |
 | `solar_lib.php` | 판정 엔진 PHP판 (한전·브이월드 직접 호출, 국내 IP). **파이썬 판정 규칙을 바꾸면 여기도 같이 고칠 것** |
+| `search.php` | 물건 검색 화면 + `?meta=1`, `?f=<시도코드>` (앱 폴더 srch_*.json을 gzip으로). 거르기·정렬은 브라우저에서 |
 | `map.php` | 지도 데이터 API (`?data=1`, `?cells=`, `?areas=`, `?zone=`, `?at=`) |
 | `settings.php`, `trigger.php` | 설정 저장 / 옛 서버 실행 트리거(지금은 exec 막혀 503) |
 

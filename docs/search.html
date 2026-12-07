@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물건 검색 · 태양광 경매 공매 알림</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .sf { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
+  .sf .field { min-width: 0; }
+  .sf .field > label.t { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; }
+  .sf input[type=number], .sf input[type=date], .sf input[type=search], .sf select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); min-width: 0; }
+  .sf .rng { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; color: var(--muted); }
+  .sf .wide { grid-column: 1 / -1; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pills label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 10px; border-radius: 99px;
+                 border: 1px solid var(--line); background: var(--bg); cursor: pointer; user-select: none; }
+  .pills label:has(input:checked) { border-color: var(--sky); background: var(--sky-soft); color: var(--sky); font-weight: 700; }
+  .pills input { margin: 0; }
+  .pills small { color: var(--muted); font-weight: 400; }
+  .sf-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .sf-actions label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text-2); }
+  .res-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 12px; }
+  .res-h h2 { margin: 0; font-size: 15px; }
+  .res-h select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+  .more { display: block; margin: 16px auto 0; }
+  .thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; background: var(--line-2); }
+  .kv { font-size: 12.5px; color: var(--text-2); }
+  .tag.new { background: var(--sun); color: #fff; font-weight: 700; }
+  .stale { color: var(--warn); }
+  .sfd > summary { cursor: pointer; list-style: none; }
+  .sfd > summary::-webkit-details-marker { display: none; }
+  .sfd .tog::after { content: "접기 ▲"; }
+  .sfd:not([open]) .tog::after { content: "펼치기 ▼"; }
+  .sfd:not([open]) > summary { border-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side" aria-label="메뉴">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </div>
+      <div><b>태양광 경매 공매 알림</b><small>Solar Auction Radar</small></div>
+    </div>
+    <ul class="nav">
+      <li><a href="./#dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>대시보드</a></li>
+      <li><a href="search.php" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M10 21v-6h4v6"/></svg>물건 검색 (전체)</a></li>
+      <li><a href="favorites.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>찜 목록</a></li>
+      <li><a href="map.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>시군 지도</a></li>
+      <li><a href="cheongyak.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>청약 정보</a></li>
+      <li><a href="research.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>주소 조사 (research)</a></li>
+      <li><a href="search.php?logout=1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>잠그기 (로그아웃)</a></li>
+    </ul>
+    <div class="side-h">데이터</div>
+    <div class="side-status"><span class="dot" id="runDot"></span><span id="runText">-</span></div>
+    <div class="side-foot" id="sidoInfo"></div>
+    <div class="side-foot">태양광 판정과 상관없이 온비드 공매·법원경매에 나온 <b>부동산 전체</b>입니다. 지역마다 하루 한 번 새로 받습니다.<br>
+      출처: <a href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a> ·
+      <a href="https://www.courtauction.go.kr" target="_blank" rel="noopener">법원경매정보</a>. 개인 입찰 참고용이며 최종 확인은 원문에서 하세요.</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div>
+        <h1>경매·공매 물건 검색</h1>
+        <div class="crumb" id="meta">불러오는 중…</div>
+      </div>
+      <span class="sp"></span>
+      <button class="icon-btn" id="resetBtn" type="button">조건 초기화</button>
+    </header>
+
+    <div class="wrap">
+      <div id="alert"></div>
+      <details class="panel sfd" id="sfd" open aria-label="검색 조건">
+        <summary class="panel-h"><h2>검색 조건</h2><span class="hint" id="sfSum">조건은 이 브라우저에 기억되고, 주소창 링크로 공유할 수 있습니다</span><span class="sp"></span><span class="hint tog"></span></summary>
+        <div class="panel-b">
+          <div class="sf">
+            <div class="field wide">
+              <label class="t">시도 <span class="h" id="sidoHint">(여러 곳 선택 가능)</span></label>
+              <div class="pills" id="fSido"></div>
+            </div>
+            <div class="field">
+              <label class="t" for="fSgg">시군구</label>
+              <select id="fSgg"><option value="">전체</option></select>
+            </div>
+            <div class="field">
+              <label class="t" for="fQ">주소·물건명·사건번호</label>
+              <input type="search" id="fQ" placeholder="예: 봉담읍, 아파트, 2025타경">
+            </div>
+            <div class="field">
+              <label class="t" for="fSrc">구분</label>
+              <select id="fSrc"><option value="">법원경매 + 온비드 공매</option><option value="c">법원경매만</option><option value="o">온비드 공매만</option></select>
+            </div>
+            <div class="field wide">
+              <label class="t">용도</label>
+              <div class="pills" id="fGrp"></div>
+            </div>
+            <div class="field">
+              <label class="t" for="fUse">세부 용도</label>
+              <select id="fUse"><option value="">전체</option></select>
+            </div>
+            <div class="field">
+              <label class="t">최저가 (만원)</label>
+              <div class="rng"><input type="number" id="fLowMin" min="0" step="1000" placeholder="부터"><span>~</span><input type="number" id="fLowMax" min="0" step="1000" placeholder="까지"></div>
+            </div>
+            <div class="field">
+              <label class="t">감정가 (만원)</label>
+              <div class="rng"><input type="number" id="fApMin" min="0" step="1000" placeholder="부터"><span>~</span><input type="number" id="fApMax" min="0" step="1000" placeholder="까지"></div>
+            </div>
+            <div class="field">
+              <label class="t" for="fRate">감정가 대비 최저가</label>
+              <select id="fRate"><option value="">전체</option><option value="90">90% 이하</option><option value="80">80% 이하</option><option value="70">70% 이하</option>
+                <option value="60">60% 이하</option><option value="50">50% 이하</option><option value="40">40% 이하</option><option value="30">30% 이하</option></select>
+            </div>
+            <div class="field">
+              <label class="t">유찰 횟수</label>
+              <div class="rng"><input type="number" id="fUsMin" min="0" max="30" placeholder="최소"><span>~</span><input type="number" id="fUsMax" min="0" max="30" placeholder="최대"></div>
+            </div>
+            <div class="field">
+              <label class="t">입찰·매각기일</label>
+              <div class="rng"><input type="date" id="fDayMin"><span>~</span><input type="date" id="fDayMax"></div>
+            </div>
+            <div class="field">
+              <label class="t">면적 (㎡, 토지 또는 건물)</label>
+              <div class="rng"><input type="number" id="fArMin" min="0" step="10" placeholder="부터"><span>~</span><input type="number" id="fArMax" min="0" step="10" placeholder="까지"></div>
+            </div>
+            <div class="field">
+              <label class="t" for="fNew">새로 나온 물건</label>
+              <select id="fNew"><option value="">전체</option><option value="1">오늘 처음 본 것</option><option value="3">최근 3일</option><option value="7">최근 7일</option><option value="30">최근 30일</option></select>
+            </div>
+          </div>
+          <div class="sf-actions">
+            <label><input type="checkbox" id="fFuture" checked> 기일 지난 물건 숨기기</label>
+            <label><input type="checkbox" id="fNoShare"> 지분 물건 빼기</label>
+          </div>
+        </div>
+      </details>
+
+      <div class="res-h">
+        <h2>검색 결과</h2><span class="count" id="count" style="margin-left:0"></span>
+        <span class="sp" style="flex:1"></span>
+        <select id="fSort" aria-label="정렬">
+          <option value="day">기일 빠른순</option>
+          <option value="new">새로 나온순</option>
+          <option value="low">최저가 낮은순</option>
+          <option value="lowd">최저가 높은순</option>
+          <option value="rate">감정가 대비 낮은순</option>
+          <option value="usbd">유찰 많은순</option>
+          <option value="area">면적 큰순</option>
+        </select>
+      </div>
+      <div class="list" id="list"><div class="empty">불러오는 중…</div></div>
+      <button class="btn ghost more" id="moreBtn" type="button" hidden>더 보기</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let toastTimer;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 6000); }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => n == null ? null : n.toLocaleString("ko-KR") + "원";
+const eok = n => n == null ? "-" : n >= 1e8 ? (n / 1e8).toFixed(n >= 1e10 ? 0 : 2).replace(/\.?0+$/, "") + "억" : Math.round(n / 1e4).toLocaleString("ko-KR") + "만";
+const dt = s => s && s.length >= 12 ? `${s.slice(2,4)}.${s.slice(4,6)}.${s.slice(6,8)} ${s.slice(8,10)}:${s.slice(10,12)}` : (s || "-");
+const num = n => (n ?? 0).toLocaleString("ko-KR");
+const py = m2 => m2 ? ` (${Math.round(m2 / 3.3058).toLocaleString("ko-KR")}평)` : "";
+const GROUPS = ["토지", "주거", "상가·업무", "공장·산업", "기타"];
+const PAGE = 60;
+
+let META = null;
+const FILES = {};          // 시도코드 → 물건 배열 (받은 것만)
+let shown = PAGE, ROWS = [];
+const LS = "sa_search_v1";
+
+// ── 조건 읽기/쓰기 (주소창 #… 와 localStorage) ──
+const FIELDS = ["fSgg", "fQ", "fSrc", "fUse", "fLowMin", "fLowMax", "fApMin", "fApMax", "fRate", "fUsMin", "fUsMax",
+                "fDayMin", "fDayMax", "fArMin", "fArMax", "fNew", "fSort"];
+function readUI() {
+  const f = {};
+  FIELDS.forEach(k => { const v = $(k).value.trim(); if (v) f[k] = v; });
+  f.sido = [...document.querySelectorAll("#fSido input:checked")].map(x => x.value);
+  f.grp = [...document.querySelectorAll("#fGrp input:checked")].map(x => x.value);
+  if (!$("fFuture").checked) f.past = 1;
+  if ($("fNoShare").checked) f.noShare = 1;
+  return f;
+}
+function writeUI(f) {
+  FIELDS.forEach(k => { if (k !== "fSgg" && k !== "fUse") $(k).value = f[k] || (k === "fSort" ? "day" : ""); });
+  document.querySelectorAll("#fSido input").forEach(x => x.checked = (f.sido || []).includes(x.value));
+  document.querySelectorAll("#fGrp input").forEach(x => x.checked = (f.grp || []).includes(x.value));
+  $("fFuture").checked = !f.past;
+  $("fNoShare").checked = !!f.noShare;
+}
+function saveState(f) {
+  const s = new URLSearchParams();
+  Object.entries(f).forEach(([k, v]) => { if (Array.isArray(v) ? v.length : v) s.set(k, Array.isArray(v) ? v.join(",") : v); });
+  history.replaceState(null, "", "#" + s.toString());
+  try { localStorage.setItem(LS, s.toString()); } catch (e) {}
+}
+function loadState() {
+  const raw = location.hash.length > 1 ? location.hash.slice(1) : (localStorage.getItem(LS) || "");
+  const s = new URLSearchParams(raw), f = {};
+  s.forEach((v, k) => { f[k] = (k === "sido" || k === "grp") ? v.split(",").filter(Boolean) : v; });
+  f.sido = f.sido || []; f.grp = f.grp || [];
+  return f;
+}
+
+// ── 데이터 ──
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  if (r.status === 401) { location.reload(); throw new Error("로그인 필요"); }
+  if (!r.ok) throw new Error(r.status === 404 ? "아직 검색 데이터가 없습니다. PC에서 수집이 한 번 끝나면 생깁니다." : `서버 오류 ${r.status}`);
+  return r.json();
+}
+async function ensureFiles(codes) {
+  const need = codes.filter(c => !FILES[c]);
+  if (!need.length) return;
+  $("list").innerHTML = `<div class="empty">물건 목록 받는 중… (${need.length}개 시도)</div>`;
+  const v = encodeURIComponent(META.updated || "");
+  await Promise.all(need.map(async c => { FILES[c] = (await getJSON(`search.php?f=${c}&v=${v}`)).items || []; }));
+}
+
+function sidoList() { return META ? META.sido.filter(s => s.n > 0) : []; }
+
+function fillSgg(f) {
+  const sel = f.sido.length ? f.sido : [];
+  const names = new Set();
+  const multi = sel.length > 1;
+  sidoList().filter(s => sel.includes(s.cd)).forEach(s => s.sgg.forEach(g => names.add(multi ? `${s.cd}|${g}` : g)));
+  const el = $("fSgg"), cur = f.fSgg || "";
+  const sdShort = cd => ((META.sido.find(s => s.cd === cd) || {}).name || "").replace(/(특별자치도|특별자치시|특별시|광역시)$/, "");
+  const label = n => n.includes("|") ? `${sdShort(n.split("|")[0])} ${n.split("|")[1]}` : n;
+  el.innerHTML = `<option value="">전체</option>` + [...names].sort((a, b) => label(a).localeCompare(label(b), "ko")).map(n => {
+    return `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(label(n))}</option>`;
+  }).join("");
+}
+function fillUse(f) {
+  const groups = f.grp.length ? f.grp : GROUPS;
+  const counts = {};
+  groups.forEach(g => Object.entries((META.uses || {})[g] || {}).forEach(([u, n]) => counts[u] = (counts[u] || 0) + n));
+  const cur = f.fUse || "";
+  $("fUse").innerHTML = `<option value="">전체</option>` + Object.entries(counts).filter(([u]) => u)
+    .sort((a, b) => b[1] - a[1]).map(([u, n]) => `<option value="${esc(u)}"${u === cur ? " selected" : ""}>${esc(u)} (${num(n)})</option>`).join("");
+}
+
+function ymd(d) { return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; }
+
+function filterRows(f) {
+  const nowKey = ymd(new Date()) + String(new Date().getHours()).padStart(2, "0") + String(new Date().getMinutes()).padStart(2, "0");
+  const q = (f.fQ || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const man = v => v ? Number(v) * 1e4 : null;
+  const lowMin = man(f.fLowMin), lowMax = man(f.fLowMax), apMin = man(f.fApMin), apMax = man(f.fApMax);
+  const rate = f.fRate ? Number(f.fRate) / 100 : null;
+  const usMin = f.fUsMin !== undefined ? Number(f.fUsMin) : null, usMax = f.fUsMax !== undefined ? Number(f.fUsMax) : null;
+  const dMin = f.fDayMin ? f.fDayMin.replace(/-/g, "") : null, dMax = f.fDayMax ? f.fDayMax.replace(/-/g, "") + "9999" : null;
+  const arMin = f.fArMin ? Number(f.fArMin) : null, arMax = f.fArMax ? Number(f.fArMax) : null;
+  const newSince = f.fNew ? ymd(new Date(Date.now() - (Number(f.fNew) - 1) * 864e5)) : null;
+  let sgg = f.fSgg || "", sggSd = "";
+  if (sgg.includes("|")) [sggSd, sgg] = sgg.split("|");
+  const grp = new Set(f.grp);
+  const out = [];
+  for (const cd of f.sido) {
+    if (sggSd && cd !== sggSd) continue;
+    for (const r of FILES[cd] || []) {
+      if (f.fSrc && r.src !== f.fSrc) continue;
+      if (sgg && r.sgg.split(" ")[0] !== sgg) continue;
+      if (grp.size && !grp.has(r.grp)) continue;
+      if (f.fUse && r.use !== f.fUse) continue;
+      if (!f.past && (r.end || r.bgn) && (r.end || r.bgn) < nowKey) continue;
+      if (lowMin != null && !(r.low >= lowMin)) continue;
+      if (lowMax != null && !(r.low != null && r.low <= lowMax)) continue;
+      if (apMin != null && !(r.apsl >= apMin)) continue;
+      if (apMax != null && !(r.apsl != null && r.apsl <= apMax)) continue;
+      if (rate != null && !(r.low && r.apsl && r.low / r.apsl <= rate + 1e-9)) continue;
+      if (usMin != null && r.usbd < usMin) continue;
+      if (usMax != null && r.usbd > usMax) continue;
+      if (dMin && !(r.bgn && r.bgn.slice(0, 8) >= dMin)) continue;
+      if (dMax && !(r.bgn && r.bgn <= dMax)) continue;
+      const ar = r.land || r.bld;
+      if (arMin != null && !(ar >= arMin)) continue;
+      if (arMax != null && !(ar != null && ar <= arMax)) continue;
+      if (f.noShare && r.share) continue;
+      if (newSince && !(r.seen >= newSince)) continue;
+      if (q.length) {
+        const hay = `${r.sd} ${r.sgg} ${r.emd} ${r.nm} ${r.mng} ${r.use} ${r.org} ${r.note}`.toLowerCase();
+        if (!q.every(w => hay.includes(w))) continue;
+      }
+      out.push(r);
+    }
+  }
+  const rt = r => r.low && r.apsl ? r.low / r.apsl : 9;
+  const sorters = {
+    day: (a, b) => (a.bgn || "9").localeCompare(b.bgn || "9"),
+    new: (a, b) => (b.seen || "").localeCompare(a.seen || "") || (a.bgn || "9").localeCompare(b.bgn || "9"),
+    low: (a, b) => (a.low ?? 9e15) - (b.low ?? 9e15),
+    lowd: (a, b) => (b.low ?? -1) - (a.low ?? -1),
+    rate: (a, b) => rt(a) - rt(b),
+    usbd: (a, b) => b.usbd - a.usbd || (a.bgn || "9").localeCompare(b.bgn || "9"),
+    area: (a, b) => ((b.land || b.bld) ?? -1) - ((a.land || a.bld) ?? -1),
+  };
+  out.sort(sorters[f.fSort] || sorters.day);
+  return out;
+}
+
+function card(r) {
+  const court = r.src === "c";
+  const rt = r.low && r.apsl ? Math.round(r.low / r.apsl * 100) + "%" : "";
+  const today = ymd(new Date());
+  const isNew = r.seen && r.seen >= ymd(new Date(Date.now() - 2 * 864e5));
+  const area = court ? (r.area || "") : [r.land ? `토지 ${num(r.land)}㎡${py(r.land)}` : "", r.bld ? `건물 ${num(r.bld)}㎡${py(r.bld)}` : ""].filter(Boolean).join(" · ");
+  const courtName = court ? (r.org || "").split(" ")[0] : "";
+  return `<article class="card${isNew ? " new" : ""}">
+    <div class="tags">
+      <span class="tag src ${court ? "court" : ""}">${court ? "법원경매" : "온비드"}</span>
+      ${isNew ? `<span class="tag new">${r.seen === today ? "오늘 신규" : "신규 " + esc(r.seen.slice(4, 6) + "." + r.seen.slice(6))}</span>` : ""}
+      <span class="tag">${esc(r.grp)}</span>${r.use && r.use !== r.grp ? `<span class="tag">${esc(r.use)}</span>` : ""}
+      ${r.prpt && !court ? `<span class="tag">${esc(r.prpt)}</span>` : ""}
+      ${r.usbd ? `<span class="tag fail">유찰 ${esc(r.usbd)}회</span>` : ""}
+      ${r.share ? `<span class="tag exclude">지분</span>` : ""}
+      ${r.st ? `<span class="tag">${esc(r.st)}</span>` : ""}
+    </div>
+    ${r.link ? `<a class="name" href="${esc(r.link)}" target="_blank" rel="noopener" data-court="${court ? esc(r.mng) : ""}" data-court-name="${esc(courtName)}">${esc(r.nm)}<span class="ext">${court ? "사건검색 ↗" : "온비드 ↗"}</span></a>` : `<div class="name">${esc(r.nm)}</div>`}
+    <div class="price">
+      <span class="low">${esc(won(r.low) || "-")}</span>
+      <span class="sub">감정 ${esc(eok(r.apsl))}</span>
+      ${rt ? `<span class="rate">${rt}</span>` : ""}
+    </div>
+    <div class="sub">${court ? `매각기일 ${esc(dt(r.bgn))}` : `입찰 ${esc(dt(r.bgn))} ~ ${esc(dt(r.end))}`}</div>
+    ${area ? `<div class="kv">${esc(area)}</div>` : ""}
+    <div class="sub">${esc(r.org || "")}</div>
+    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ""}
+    <div class="mng">${court ? "사건번호" : "관리번호"} ${esc(r.mng)} <button type="button" data-copy="${esc(r.mng)}">복사</button></div>
+  </article>`;
+}
+
+function renderList() {
+  $("list").innerHTML = ROWS.length ? ROWS.slice(0, shown).map(card).join("") : `<div class="empty">조건에 맞는 물건이 없습니다.</div>`;
+  $("moreBtn").hidden = ROWS.length <= shown;
+  $("moreBtn").textContent = `더 보기 (${num(Math.min(PAGE, ROWS.length - shown))}건 더 · 남은 ${num(ROWS.length - shown)}건)`;
+}
+
+let busy = 0;
+async function apply(resetPage = true) {
+  const f = readUI();
+  saveState(f);
+  fillSgg(f);
+  fillUse(f);
+  if (!f.sido.length) {
+    ROWS = [];
+    $("count").textContent = "";
+    $("list").innerHTML = `<div class="empty">시도를 하나 이상 고르세요.</div>`;
+    $("moreBtn").hidden = true;
+    return;
+  }
+  const my = ++busy;
+  try { await ensureFiles(f.sido); } catch (e) { $("alert").innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; }
+  if (my !== busy) return;
+  const f2 = readUI();  // 시군구·세부용도 목록이 다시 채워진 뒤의 값
+  ROWS = filterRows(f2);
+  if (resetPage) shown = PAGE;
+  const total = f2.sido.reduce((a, c) => a + (FILES[c] || []).length, 0);
+  $("count").textContent = `${num(ROWS.length)}건 / 고른 시도 전체 ${num(total)}건`;
+  renderList();
+}
+
+async function init() {
+  try {
+    META = await getJSON("search.php?meta=1&t=" + Date.now());
+  } catch (e) {
+    $("alert").innerHTML = `<div class="alert">${esc(e.message)}</div>`;
+    $("list").innerHTML = "";
+    $("meta").textContent = "데이터 없음";
+    return;
+  }
+  const sidos = sidoList();
+  $("fSido").innerHTML = sidos.map(s => `<label><input type="checkbox" value="${esc(s.cd)}">${esc(s.name.replace(/(특별자치도|특별자치시|특별시|광역시)$/, ""))} <small>${num(s.n)}</small></label>`).join("")
+    || `<span class="sub">아직 받은 지역이 없습니다.</span>`;
+  const gcount = g => Object.values((META.uses || {})[g] || {}).reduce((a, b) => a + b, 0);
+  $("fGrp").innerHTML = GROUPS.filter(g => gcount(g)).map(g => `<label><input type="checkbox" value="${esc(g)}">${esc(g)} <small>${num(gcount(g))}</small></label>`).join("");
+  const oldest = sidos.map(s => s.oldest).filter(Boolean).sort()[0];
+  $("meta").textContent = `전국 ${num(META.total)}건 · 갱신 ${META.updated}`;
+  $("runText").textContent = `갱신 ${META.updated}`;
+  const stale = oldest && (Date.now() - new Date(oldest.replace(" ", "T") + ":00+09:00")) / 864e5 > 2;
+  $("runDot").classList.toggle("err", !!stale);
+  $("sidoInfo").innerHTML = `가장 오래된 지역 자료: <span class="${stale ? "stale" : ""}">${esc(oldest || "-")}</span>`;
+
+  if (innerWidth < 700 && (location.hash.length > 1 || localStorage.getItem(LS))) $("sfd").open = false;  // 폰: 저장된 조건이 있으면 결과부터
+  const f = loadState();
+  if (!f.sido || !f.sido.length) f.sido = sidos.some(s => s.cd === "41") ? ["41"] : sidos.slice(0, 1).map(s => s.cd);
+  writeUI(f);
+  // 시군구·세부용도는 목록을 채운 뒤에 값 넣기
+  fillSgg(f); fillUse(f);
+  if (f.fSgg) $("fSgg").value = f.fSgg;
+  if (f.fUse) $("fUse").value = f.fUse;
+  apply();
+}
+
+// ── 이벤트 ──
+let tmr;
+const later = () => { clearTimeout(tmr); tmr = setTimeout(apply, 250); };
+document.querySelector(".sf").addEventListener("input", e => { if (e.target.type === "checkbox" || e.target.tagName === "SELECT") apply(); else later(); });
+document.querySelector(".sf-actions").addEventListener("change", () => apply());
+$("fSort").addEventListener("change", () => apply());
+$("moreBtn").addEventListener("click", () => { shown += PAGE; renderList(); });
+$("resetBtn").addEventListener("click", () => {
+  const sido = readUI().sido;
+  writeUI({ sido });
+  $("fSgg").value = ""; $("fUse").value = "";
+  apply();
+});
+$("list").addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.name");
+  if (a && a.dataset.court) {  // 법원경매: 상세 직접 링크가 없어 사건번호를 복사해 두고 사건검색 화면을 연다
+    const m = a.dataset.court.match(/(\d{4})타경(\d+)/);
+    const n = m ? m[2] : a.dataset.court;
+    try { navigator.clipboard.writeText(n); } catch (err) {}
+    toast(`사건검색 화면에서 ${a.dataset.courtName || "법원"} · ${m ? m[1] + "년" : ""} · 번호 ${n} 입력 (번호는 복사됨)`);
+    return;
+  }
+  const v = e.target.dataset && e.target.dataset.copy;
+  if (!v) return;
+  navigator.clipboard.writeText(v).then(() => { e.target.textContent = "복사됨"; setTimeout(() => e.target.textContent = "복사", 1200); });
+});
+$("menuBtn").addEventListener("click", () => document.body.classList.toggle("side-open"));
+document.addEventListener("click", e => {
+  if (!document.body.classList.contains("side-open")) return;
+  if (e.target.closest("#side") && !e.target.closest(".nav a")) return;
+  if (e.target.closest("#menuBtn")) return;
+  document.body.classList.remove("side-open");
+});
+init();
+</script>
+</body>
+</html>
