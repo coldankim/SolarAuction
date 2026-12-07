@@ -60,6 +60,7 @@ class Kepco:
         self.calls = 0
         self._last = 0.0
         self.down = None  # 한전 서버가 응답하지 않으면 그 이유. 이번 실행에서는 더 묻지 않는다
+        self.ok = 0  # 이번 실행에서 한전이 정상 응답한 횟수 (복구 감지용)
 
     def save(self):
         now = time.time()
@@ -118,10 +119,20 @@ class Kepco:
             self.calls += 1
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
-                    return json.loads(r.read().decode("utf-8")).get("data") or []
+                    if "503.html" in r.geturl():  # 한전 점검 안내 화면으로 넘어감
+                        self.down = "한전 서비스 중단(점검 안내 화면)"
+                        raise KepcoError(f"한전 서버 접속 안 됨: {self.down}")
+                    data = json.loads(r.read().decode("utf-8")).get("data") or []
+                    self.ok += 1
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code == 404:  # 해당 주소 데이터 없음
+                    self.ok += 1
                     return []
+                if e.code == 503 or "503.html" in (e.geturl() or ""):
+                    # 한전 전체 점검(2026-11 개인정보 유출 뒤 중단 등) → 재시도해도 소용없어 이번 실행에서는 그만 묻는다
+                    self.down = "한전 서비스 중단(503)"
+                    raise KepcoError(f"한전 서버 접속 안 됨: {self.down}")
                 if e.code not in (401, 429, 502, 503, 504):
                     raise KepcoError(f"한전 API 오류 {e.code}: {e.read()[:200]!r}")
                 last = f"HTTP {e.code}"

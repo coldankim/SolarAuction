@@ -567,6 +567,7 @@ def evaluate_all(env, found):
     if lu:
         lu.save()
         sb.save()
+    kepco_watch(env, kp)
     from collections import Counter
     log(f"태양광 대상 {len(out)}건 판정 (한전 호출 {kp.calls}회, 브이월드 호출 {lu.calls if lu else 0}회): "
         + ", ".join(f"{k} {v}" for k, v in Counter(r["label"] for r in out.values()).items())
@@ -575,6 +576,35 @@ def evaluate_all(env, found):
         + " / 이격: " + ", ".join(f"{k} {v}" for k, v in
                                  Counter((r.get("setback") or {}).get("label", "-") for r in out.values()).items()))
     return out
+
+
+KEPCO_STATUS = os.path.join(BASE_DIR, "logs", "kepco_status.json")
+
+
+def kepco_watch(env, kp):
+    """한전 서버 중단·복구를 기록하고, 중단됐다가 다시 응답하면 텔레그램으로 한 번 알린다."""
+    st = read_json(KEPCO_STATUS, {})
+    now = time.strftime("%Y-%m-%d %H:%M")
+    if kp.ok:
+        if st.get("down_since"):
+            log(f"한전 서버 복구 감지 (중단: {st['down_since']} ~ {now})")
+            if env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
+                try:
+                    telegram_send(env, f"[태양광 공매 알림] 한전 계통 조회가 다시 됩니다.\n"
+                                       f"중단: {st['down_since']} ~ {now}\n"
+                                       f"그동안 '계통 조회실패/대기'였던 물건은 다음 수집부터 차례로 다시 판정됩니다.",
+                                  env.get("LINK_URL"))
+                except AlertError as e:
+                    log(f"한전 복구 알림 전송 실패: {e}")
+                    return  # 기록을 남겨 두고 다음 실행에서 다시 보낸다
+        st = {"down_since": None, "last_ok": now}
+    elif kp.down:
+        st["down_since"] = st.get("down_since") or now
+        st["last_fail"] = now
+        st["reason"] = kp.down
+    else:
+        return  # 이번엔 한전에 묻지 않음 (캐시만 사용)
+    write_json(KEPCO_STATUS, st)
 
 
 def check_setback(sb, it, sol, skip):
