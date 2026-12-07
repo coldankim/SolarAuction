@@ -37,3 +37,7 @@ ordin/hist/
 ordin/hist_run.log
 ordin/hist_diff.txt
 ordin/hist_compact.txt
+
+# 청약 정보 (cheongyak_collect.py)
+cy_data.json
+cy_cache.json

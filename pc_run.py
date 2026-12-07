@@ -30,6 +30,8 @@ STATE = ["seen_items.json", "state.json", "kepco_cache.json", "landuse_cache.jso
 UPLOAD = [DATA_FILE] + STATE + ["onbid_alert.log"]
 LOG = os.path.join(BASE, "logs", "pc_run.log")
 RUN_TIMEOUT = 40 * 60
+CY_FILE = "cy_data.json"  # 청약 정보 (cheongyak_collect.py → 서버 cheongyak.php)
+CY_TIMEOUT = 15 * 60
 
 
 def log(msg):
@@ -137,6 +139,20 @@ def lock():
     return fh
 
 
+def run_cheongyak():
+    """청약 정보 수집 (3시간 간격, 실패해도 알림 수집 결과 업로드에는 영향 없음)."""
+    t0 = time.time()
+    with open(os.path.join(BASE, "logs", "pc_stdout.log"), "a", encoding="utf-8") as out:
+        try:
+            rc = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), "-u", "cheongyak_collect.py"],
+                                cwd=BASE, env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1"),
+                                stdout=out, stderr=subprocess.STDOUT, timeout=CY_TIMEOUT,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+        except subprocess.TimeoutExpired:
+            rc = "시간 초과"
+    log(f"청약 수집 끝 (결과 {rc}, {int(time.time() - t0)}초)")
+
+
 def main():
     rotate_log()
     fh = lock()
@@ -167,14 +183,15 @@ def main():
             except subprocess.TimeoutExpired:
                 rc = "시간 초과"
         log(f"수집 끝 (결과 {rc}, {int(time.time() - t0)}초)")
+        run_cheongyak()
 
     ftp = Ftp()
     try:
-        for name in UPLOAD:
+        for name in UPLOAD + [CY_FILE]:
             p = os.path.join(BASE, name)
             if os.path.exists(p):
                 ftp.put(name, open(p, "rb").read())
-        log("서버로 올림: " + ", ".join(n for n in UPLOAD if os.path.exists(os.path.join(BASE, n))))
+        log("서버로 올림: " + ", ".join(n for n in UPLOAD + [CY_FILE] if os.path.exists(os.path.join(BASE, n))))
     finally:
         ftp.close()
     try:
