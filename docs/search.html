@@ -371,7 +371,9 @@ async function apply(resetPage = true) {
   ROWS = filterRows(f2);
   if (resetPage) shown = PAGE;
   const total = f2.sido.reduce((a, c) => a + (FILES[c] || []).length, 0);
-  $("count").textContent = `${num(ROWS.length)}건 / 고른 시도 전체 ${num(total)}건`;
+  const pend = META.sido.filter(s => f2.sido.includes(s.cd)).flatMap(s => s.pending || []);
+  $("count").textContent = `${num(ROWS.length)}건 / 고른 시도 전체 ${num(total)}건` +
+    (pend.length ? ` · 아직 못 받은 곳 ${num(pend.length)}곳: ${pend.slice(0, 6).join(", ")}${pend.length > 6 ? " 등" : ""}` : "");
   renderList();
 }
 
@@ -394,7 +396,8 @@ async function init() {
   $("runText").textContent = `갱신 ${META.updated}`;
   const stale = oldest && (Date.now() - new Date(oldest.replace(" ", "T") + ":00+09:00")) / 864e5 > 2;
   $("runDot").classList.toggle("err", !!stale);
-  $("sidoInfo").innerHTML = `가장 오래된 지역 자료: <span class="${stale ? "stale" : ""}">${esc(oldest || "-")}</span>`;
+  $("sidoInfo").innerHTML = `가장 오래된 지역 자료: <span class="${stale ? "stale" : ""}">${esc(oldest || "-")}</span>` +
+    (META.pending ? `<br><span class="stale">아직 못 받은 지역 ${num(META.pending)}곳 (2시간마다 이어서 모으는 중)</span>` : "");
 
   if (innerWidth < 700 && (location.hash.length > 1 || localStorage.getItem(LS))) $("sfd").open = false;  // 폰: 저장된 조건이 있으면 결과부터
   const f = loadState();

@@ -3,7 +3,7 @@
 
   python search_collect.py           오래된 지역부터 시간 예산(SEARCH_BUDGET_MIN) 안에서 새로 조회 → search_out/ 파일 만들기
   python search_collect.py --build   조회 없이 search_out/ 파일만 다시 만들기
-  python search_collect.py --status  지역별 마지막 조회 시각·건수 보기
+  python search_collect.py --status  지역별 마지막 조회 시각·건수 보기 (--status 과천 처럼 이름으로 거르기)
 
 pc_run.py 가 알림 수집 뒤에 부르고, search_out/ 에서 바뀐 파일만 서버 앱 폴더로 올린다.
 
@@ -237,7 +237,8 @@ def collect(env, state):
     for k in [k for k in units if k not in keep]:
         del units[k]
 
-    todo = sorted(x for x in todo if now - x[0] >= refresh)
+    # 오래된 지역부터. 처음 받는(아직 없는) 지역끼리는 온비드(시도 17곳, 빠름)를 먼저 → 법원경매 시군구(250곳 안팎, 요청당 2초)는 그 뒤
+    todo = sorted((x for x in todo if now - x[0] >= refresh), key=lambda x: (x[0], x[2] == "court", x[1]))
     log(f"새로 조회할 지역 {len(todo)}곳 (범위 {len(scope)}개 시도, 예산 {int(budget.left() / 60)}분)")
     done, onbid_stop, court_stop = 0, False, court is None
     for _, k, kind, args in todo:
@@ -283,7 +284,7 @@ def collect(env, state):
 
 # ---------------------------------------------------------------- 결과 파일
 
-def build(state):
+def build(state, env=None):
     """state → search_out/srch_<시도>.json + srch_meta.json. 내용이 같으면 파일을 다시 쓰지 않는다."""
     os.makedirs(OUT_DIR, exist_ok=True)
     seen = state.setdefault("seen", {})  # 물건번호 → 처음 본 날 (신규 표시용)
@@ -330,6 +331,20 @@ def build(state):
             meta["uses"].setdefault(r["grp"], {}).setdefault(r["use"], 0)
             meta["uses"][r["grp"]][r["use"]] += 1
     meta["total"] = sum(s["n"] for s in meta["sido"])
+    # 아직 한 번도 못 받은 지역 (첫 수집 중일 때 화면에 "수집 중"으로 알림)
+    scope = parse_scope(env.get("SEARCH_REGIONS")) if env is not None else [c for c, _ in SIDO]
+    units = state.get("units") or {}
+    pend = {}
+    for c in scope:
+        if f"o:{c}" not in units:
+            pend.setdefault(c, []).append(f"온비드 {SIDO_NAME[c]}")
+    for sd_name, sd_cd, sgg_name, sgg_cd in (state.get("court_units") or {}).get("list") or []:
+        c = sido_code(sd_name)
+        if c in scope and f"c:{sd_cd}:{sgg_cd}" not in units:
+            pend.setdefault(c, []).append(f"법원경매 {sd_name} {sgg_name}".strip())
+    for s_ in meta["sido"]:
+        s_["pending"] = pend.get(s_["cd"], [])
+    meta["pending"] = sum(len(v) for v in pend.values())
     write_json(os.path.join(OUT_DIR, "srch_meta.json"), meta)
     return meta
 
@@ -354,16 +369,28 @@ def main():
     env, _ = oa.load_settings()
     state = read_json(STATE_FILE, {})
     if "--status" in args:
-        for k, u in sorted((state.get("units") or {}).items(), key=lambda x: x[1].get("t", 0)):
-            print(f"{datetime.fromtimestamp(u.get('t', 0), KST):%m-%d %H:%M}  {k:<16} {len(u.get('items') or {}):>6}건")
+        # 지역별 마지막 조회 시각·건수. 아직 한 번도 못 받은 지역은 '아직 안 받음'
+        units = state.get("units") or {}
+        names = {f"o:{c}": f"온비드 {n}" for c, n in SIDO}
+        for sd_name, sd_cd, sgg_name, sgg_cd in (state.get("court_units") or {}).get("list") or []:
+            names[f"c:{sd_cd}:{sgg_cd}"] = f"법원경매 {sd_name} {sgg_name}".strip()
+        want = (args[args.index("--status") + 1] if len(args) > args.index("--status") + 1 else "")
+        rows = [(units.get(k, {}).get("t", 0), k, n) for k, n in names.items()]
+        for t, k, n in sorted(rows):
+            if want and want not in n:
+                continue
+            got = f"{len(units[k].get('items') or {}):>6}건" if k in units else "  아직 안 받음"
+            print(f"{datetime.fromtimestamp(t, KST):%m-%d %H:%M}  {n:<28} {got}" if t else f"{'-':<11}  {n:<28} {got}")
+        print(f"받은 지역 {sum(1 for k in names if k in units)} / 전체 {len(names)}"
+              f" · 온비드 오늘 호출 {(state.get('onbid_calls') or {}).get('n', 0)}회")
         return
     if (env.get("SEARCH_ENABLED") or "Y").upper() == "N":
         return log("SEARCH_ENABLED=N 이라 건너뜀")
     if "--build" not in args:
         collect(env, state)
-    meta = build(state)
+    meta = build(state, env)
     write_json(STATE_FILE, state)
-    log(f"검색 데이터 {meta['total']:,}건 (" + ", ".join(f"{s['name'][:2]} {s['n']}" for s in meta["sido"] if s["n"]) + ")")
+    log(f"검색 데이터 {meta['total']:,}건, 아직 못 받은 지역 {meta['pending']}곳 (" + ", ".join(f"{s['name'][:2]} {s['n']}" for s in meta["sido"] if s["n"]) + ")")
 
 
 if __name__ == "__main__":
