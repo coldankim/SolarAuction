@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>청약 정보 · 태양광 경매 공매 알림</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kpi { cursor: pointer; }
+  .kpi.sel { outline: 2px solid var(--c); outline-offset: -2px; }
+  .fgrid { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fgrid input[type=search], .fgrid select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--card); color: var(--text); }
+  .kinds { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .kinds button { font-size: 12.5px; border: 1px solid var(--line); background: var(--card); color: var(--text-2); border-radius: 99px;
+                  padding: 4px 11px; cursor: pointer; }
+  .kinds button.on { border-color: var(--k, var(--sun)); background: color-mix(in srgb, var(--k, var(--sun)) 13%, transparent);
+                     color: var(--text); font-weight: 700; }
+  .kinds button .n { color: var(--muted); font-weight: 400; margin-left: 3px; font-size: 11.5px; }
+  .kinds .lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .opts { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; align-items: center; font-size: 13px; color: var(--text-2); }
+  .opts label { display: flex; gap: 5px; align-items: center; }
+  .opts .sp { flex: 1; }
+  .opts .count { margin: 0; }
+  .cy-list { display: grid; gap: 10px; }
+  .cy { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 13px 16px 12px 18px;
+        position: relative; }
+  .cy::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--st, var(--line)); }
+  .cy.st-open { --st: var(--good); } .cy.st-upcoming { --st: var(--sky); } .cy.st-wait { --st: var(--warn); }
+  .cy-top { display: flex; gap: 12px; align-items: flex-start; }
+  .cy-main { flex: 1; min-width: 0; }
+  .cy-name { font-weight: 700; font-size: 15px; color: var(--text); text-decoration: none; word-break: keep-all; overflow-wrap: anywhere; }
+  a.cy-name:hover { color: var(--sky); }
+  .cy-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+  .cy-side { text-align: right; flex: none; min-width: 120px; }
+  .cy-side .big { font-size: 17px; font-weight: 800; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+  .cy-side .s { font-size: 12px; color: var(--muted); }
+  .tag.st-open { background: var(--good-bg); color: var(--good); font-weight: 700; }
+  .tag.st-upcoming { background: var(--sky-soft); color: var(--sky); font-weight: 700; }
+  .tag.st-wait { background: var(--warn-bg); color: var(--warn); font-weight: 700; }
+  .tag.st-done { background: var(--line-2); color: var(--muted); }
+  .tag.k { background: color-mix(in srgb, var(--k) 14%, transparent); color: var(--text); font-weight: 600; }
+  .tag.dday { background: var(--sun); color: #fff; font-weight: 700; }
+  .sched { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
+  .sched span b { color: var(--muted); font-weight: 500; margin-right: 4px; }
+  .cy details { margin-top: 8px; }
+  .cy summary { cursor: pointer; font-size: 12.5px; color: var(--sky); width: fit-content; }
+  .dt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 8px; }
+  .dt-grid h4 { margin: 0 0 4px; font-size: 12.5px; color: var(--text-2); }
+  .tbl-wrap { overflow-x: auto; }
+  .mini-tbl th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .mini-tbl td.n, .mini-tbl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .links a { font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; text-decoration: none; color: var(--text-2); }
+  .links a:hover { border-color: var(--sky); color: var(--sky); }
+  .more { display: block; margin: 14px auto 0; }
+  .info { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .warn-box { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+  .warn-box ul { margin: 4px 0 0; padding-left: 18px; }
+  @media (max-width: 1180px) { .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fgrid { grid-template-columns: 1fr 1fr; } .fgrid input[type=search] { grid-column: 1 / -1; } }
+  @media (max-width: 560px) { .cy-top { flex-direction: column; } .cy-side { text-align: left; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side" aria-label="메뉴">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </div>
+      <div><b>태양광 경매 공매 알림</b><small>Solar Auction Radar</small></div>
+    </div>
+    <ul class="nav">
+      <li><a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>대시보드</a></li>
+      <li><a href="favorites.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>찜 목록</a></li>
+      <li><a href="search.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M10 21v-6h4v6"/></svg>물건 검색 (전체)</a></li>
+      <li><a href="map.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>시군 지도</a></li>
+      <li><a href="cheongyak.php" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-7h6v7"/><path d="M9 10h6"/></svg>청약 정보</a></li>
+      <li><a href="research.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>주소 조사 (research)</a></li>
+      <li><a href="cheongyak.php?logout=1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>잠그기 (로그아웃)</a></li>
+    </ul>
+    <div class="side-h">이 페이지가 보여주는 것</div>
+    <div class="g">
+      <details open>
+        <summary><span class="n o">1</span>청약홈 분양 공고</summary>
+        <div class="body"><p>한국부동산원 청약홈의 <b>APT</b>, <b>오피스텔·도시형·민간임대</b>, <b>무순위·잔여세대</b>, <b>공공지원민간임대</b>, <b>임의공급</b> 공고(최근 1년). 주택형별 공급 세대와 최고 분양가도 함께 보여 줍니다.</p></div>
+      </details>
+      <details open>
+        <summary><span class="n b">2</span>LH 공고</summary>
+        <div class="body"><p>LH 청약플러스의 분양주택·임대주택·신혼희망타운·주거복지 공고. 자세한 공급 내용은 공고 링크에서 확인하세요.</p></div>
+      </details>
+      <details>
+        <summary><span class="n l">3</span>경쟁률·당첨가점</summary>
+        <div class="body"><p>접수와 당첨자 발표가 끝난 공고만 값이 나옵니다. 발표 다음 날부터 하루 한 번 다시 확인합니다.</p></div>
+      </details>
+      <details>
+        <summary><span class="n w">4</span>상태 기준</summary>
+        <div class="body"><p><b>접수예정</b> 접수 시작 전 · <b>접수중</b> 특별공급 시작~순위 접수 끝 · <b>발표대기</b> 접수 끝~당첨자 발표 전 · <b>마감</b> 발표 뒤.</p></div>
+      </details>
+    </div>
+    <div class="side-foot">PC가 3시간마다 공공데이터포털에서 모아 올립니다. 신청 전에는 꼭 청약홈·LH 원문 공고를 확인하세요.</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div><h1>청약 정보</h1><div class="crumb">청약홈 · LH 분양·임대 공고를 지역 · 종류 · 상태로 찾습니다</div></div>
+      <div class="sp"></div>
+      <span class="pill" id="upd">불러오는 중…</span>
+    </header>
+
+    <div class="wrap">
+      <div id="warn"></div>
+      <div class="kpis four" id="kpis"></div>
+
+      <section class="panel" aria-label="검색 조건" style="margin-bottom:14px">
+        <div class="panel-b">
+          <div class="fgrid">
+            <input type="search" id="q" placeholder="단지명 · 주소 · 시공사 검색 (예: 힐스테이트, 화성시)" aria-label="검색어">
+            <select id="sido" aria-label="지역"><option value="">전체 지역</option></select>
+            <select id="status" aria-label="상태">
+              <option value="active">접수예정 + 접수중</option>
+              <option value="open">접수중</option>
+              <option value="upcoming">접수예정</option>
+              <option value="wait">발표대기</option>
+              <option value="done">마감 (발표 끝)</option>
+              <option value="">전체 상태</option>
+            </select>
+            <select id="period" aria-label="공고일">
+              <option value="30">최근 1개월 공고</option>
+              <option value="90" selected>최근 3개월 공고</option>
+              <option value="180">최근 6개월 공고</option>
+              <option value="">최근 1년 전체</option>
+            </select>
+            <select id="sort" aria-label="정렬">
+              <option value="start">접수 빠른순</option>
+              <option value="notice">공고 최신순</option>
+              <option value="units">세대수 많은순</option>
+              <option value="rate">경쟁률 높은순</option>
+              <option value="price">분양가 낮은순</option>
+            </select>
+          </div>
+          <div class="kinds" id="kinds"></div>
+          <div class="opts">
+            <label><input type="checkbox" id="spec"> 투기과열지구만</label>
+            <label><input type="checkbox" id="ceil"> 분양가상한제만</label>
+            <label><input type="checkbox" id="hasRate"> 경쟁률 있는 것만</label>
+            <label>최소 세대수 <input type="number" id="minUnits" min="0" step="50" style="width:80px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)"></label>
+            <span class="sp"></span>
+            <button class="btn ghost" id="reset" type="button" style="padding:5px 12px">조건 초기화</button>
+            <span class="count" id="count"></span>
+          </div>
+        </div>
+      </section>
+
+      <div class="cy-list" id="list"><div class="empty">불러오는 중…</div></div>
+      <button class="btn ghost more" id="more" type="button" hidden>더 보기</button>
+      <footer>출처: 한국부동산원 청약홈 분양정보·경쟁률 조회 서비스, 한국토지주택공사 분양임대공고문 조회 서비스 (공공데이터포털). 1차 정리 자료이니 신청 전 원문 공고를 확인하세요.</footer>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => (n ?? 0).toLocaleString("ko-KR");
+const KINDS = [
+  ["apt", "APT", "--sun"], ["ofc", "오피스텔·도시형", "--sky"], ["rem", "무순위·잔여", "--warn"], ["pvr", "공공지원민간임대", "--leaf"],
+  ["opt", "임의공급", "--muted"], ["LH 분양주택", "LH 분양", "--good"], ["LH 임대주택", "LH 임대", "--good"],
+  ["LH 신혼희망타운", "LH 신혼희망", "--good"], ["LH 주거복지", "LH 주거복지", "--good"],
+];
+const KIND_COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
+const ST_NAME = { open: "접수중", upcoming: "접수예정", wait: "발표대기", done: "마감" };
+const SIDO_ORDER = ["서울","경기","인천","부산","대구","광주","대전","울산","세종","강원","충북","충남","전북","전남","경북","경남","제주"];
+const PAGE = 50;
+let ALL = [], shown = PAGE;
+const kindSel = new Set();
+
+// 오늘 (한국 시간)
+const TODAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
+const kindKey = it => it.src === "LH" ? it.kname : it.kind;
+
+function statusOf(it) {
+  if (it.src === "LH") {
+    const s = it.lhStatus || "";
+    if (it.end && it.end < TODAY) return "done";
+    if (s.includes("접수중") || s.includes("상담")) return "open";
+    if (s.includes("마감")) return it.end && it.end >= TODAY ? "wait" : "done";
+    if (s.includes("공고중") || s.includes("정정")) return "upcoming";
+    return "done";
+  }
+  const start = it.start || it.notice, end = it.end || start;
+  if (start && TODAY < start) return "upcoming";
+  if (end && TODAY <= end) return "open";
+  if (it.win && TODAY < it.win) return "wait";
+  return "done";
+}
+function rateNum(r) {
+  const s = String(r ?? "");
+  if (!s || s.includes("△")) return 0;   // △ = 미달
+  const m = s.replace(/,/g, "").match(/[\d.]+/);
+  return m ? parseFloat(m[0]) : 0;
+}
+function prep(it) {
+  it._st = statusOf(it);
+  it._k = kindKey(it);
+  const rates = (it.cmpet || []).map(c => rateNum(c.rate)).filter(x => x > 0);
+  it._rate = rates.length ? Math.max(...rates) : null;
+  const prices = (it.models || []).map(m => m.price).filter(x => x > 0);
+  it._pmin = prices.length ? Math.min(...prices) : null;
+  it._pmax = prices.length ? Math.max(...prices) : null;
+  it._txt = [it.name, it.addr, it.area, it.builder, it.sub, it.kname].join(" ").toLowerCase();
+  return it;
+}
+const won = m => m == null ? "" : m >= 10000 ? (m / 10000).toFixed(m % 10000 ? 1 : 0).replace(/\.0$/, "") + "억" : num(m) + "만";
+const md = d => d ? d.slice(5).replace("-", ".") : "";
+
+function filtered() {
+  const q = $("q").value.trim().toLowerCase(), sido = $("sido").value, st = $("status").value, per = $("period").value;
+  const minU = parseInt($("minUnits").value || "0", 10);
+  const since = per ? new Date(Date.now() - per * 86400000).toISOString().slice(0, 10) : "";
+  const words = q ? q.split(/\s+/) : [];
+  return ALL.filter(it =>
+    (!sido || it.sido === sido) &&
+    (!st || (st === "active" ? it._st === "open" || it._st === "upcoming" : it._st === st)) &&
+    (!since || (it.notice || "") >= since) &&
+    (!kindSel.size || kindSel.has(it._k)) &&
+    (!$("spec").checked || it.speculative) && (!$("ceil").checked || it.ceiling) &&
+    (!$("hasRate").checked || it._rate != null) &&
+    (!minU || (it.units || 0) >= minU) &&
+    words.every(w => it._txt.includes(w)));
+}
+function sorted(list) {
+  const s = $("sort").value, by = {
+    start: (a, b) => ((a.start || a.end || a.notice || "9") > (b.start || b.end || b.notice || "9") ? 1 : -1),
+    notice: (a, b) => ((b.notice || "") > (a.notice || "") ? 1 : -1),
+    units: (a, b) => (b.units || 0) - (a.units || 0),
+    rate: (a, b) => (b._rate ?? -1) - (a._rate ?? -1),
+    price: (a, b) => (a._pmin ?? 1e12) - (b._pmin ?? 1e12),
+  }[s];
+  // 접수 빠른순은 마감된 공고를 뒤로
+  if (s === "start") {
+    const rank = { open: 0, upcoming: 1, wait: 2, done: 3 };
+    return list.sort((a, b) => rank[a._st] - rank[b._st] || by(a, b));
+  }
+  return list.sort(by);
+}
+
+function card(it) {
+  const st = it._st, kc = KIND_COLOR[it._k] || "--muted";
+  let dday = "";
+  if (st === "upcoming" && it.start) dday = `D-${dayDiff(it.start, TODAY)}`;
+  else if (st === "open" && it.end) dday = it.end === TODAY ? "오늘 마감" : `마감 D-${dayDiff(it.end, TODAY)}`;
+  const tags = [
+    `<span class="tag st-${st}">${ST_NAME[st]}</span>`,
+    dday ? `<span class="tag dday">${dday}</span>` : "",
+    `<span class="tag k" style="--k:var(${kc})">${esc(it.kname)}</span>`,
+    it.sub ? `<span class="tag">${esc(it.sub)}</span>` : "",
+    it.speculative ? `<span class="tag fail">투기과열</span>` : "",
+    it.ceiling ? `<span class="tag cond">분양가상한제</span>` : "",
+  ].join("");
+  const link = it.url || it.home;
+  const name = link ? `<a class="cy-name" href="${esc(link)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : `<span class="cy-name">${esc(it.name)}</span>`;
+  const where = [it.sido && it.sido !== it.area ? it.sido : "", it.addr || it.area].filter(Boolean).join(" · ");
+  let side = "";
+  if (it._rate != null) side = `<div class="big">${it._rate.toLocaleString("ko-KR", { maximumFractionDigits: 2 })} : 1</div><div class="s">최고 경쟁률</div>`;
+  else if (it._pmin != null) side = `<div class="big">${won(it._pmin)}${it._pmax !== it._pmin ? "~" + won(it._pmax) : ""}</div><div class="s">최고 분양가 (주택형별)</div>`;
+  if (it.units) side += `<div class="s">${num(it.units)}세대</div>`;
+  const sched = it.src === "LH"
+    ? [["공고", it.notice], ["마감", it.end], ["상태", it.lhStatus]]
+    : [["공고", it.notice], ["특별공급", it.spStart && (md(it.spStart) + (it.spEnd && it.spEnd !== it.spStart ? "~" + md(it.spEnd) : ""))],
+       ["1순위", md(it.r1)], ["2순위", md(it.r2)],
+       ["접수", !it.spStart && it.start && (md(it.start) + (it.end && it.end !== it.start ? "~" + md(it.end) : ""))],
+       ["발표", it.win], ["계약", it.cStart && (md(it.cStart) + (it.cEnd && it.cEnd !== it.cStart ? "~" + md(it.cEnd) : ""))],
+       ["입주", it.moveIn]];
+  const schedHtml = sched.filter(x => x[1]).map(([k, v]) => `<span><b>${k}</b>${esc(v)}</span>`).join("");
+  const hasDetail = (it.models || []).length || (it.cmpet || []).length || (it.score || []).length || it.builder || it.tel;
+  return `<article class="cy st-${st}">
+    <div class="cy-top">
+      <div class="cy-main"><div class="tags">${tags}</div><div style="margin-top:5px">${name}</div><div class="cy-sub">${esc(where)}</div></div>
+      <div class="cy-side">${side}</div>
+    </div>
+    <div class="sched">${schedHtml}</div>
+    ${hasDetail ? `<details data-id="${esc(it.id)}"><summary>주택형 · 분양가 · 경쟁률 보기</summary></details>` : ""}
+  </article>`;
+}
+function detail(it) {
+  const m = it.models || [], c = it.cmpet || [], s = it.score || [];
+  const tbl = (head, rows) => `<div class="tbl-wrap"><table class="mini-tbl"><tr>${head.map(h => `<th${h[1] ? ' class="n"' : ""}>${h[0]}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
+  let h = '<div class="dt-grid">';
+  if (m.length) h += `<div><h4>주택형별 공급</h4>${tbl([["주택형"], ["공급면적", 1], ["세대", 1], ["특공", 1], ["최고 분양가", 1]],
+    m.map(r => `<tr><td>${esc(r.ty)}</td><td class="n">${esc(r.ar)}</td><td class="n">${r.n ?? ""}</td><td class="n">${r.sp ?? ""}</td><td class="n">${r.price ? won(r.price) : ""}</td></tr>`))}</div>`;
+  if (c.length) h += `<div><h4>청약 경쟁률</h4>${tbl([["주택형"], ["순위"], ["지역"], ["공급", 1], ["접수", 1], ["경쟁률", 1]],
+    c.map(r => `<tr><td>${esc(r.ty)}</td><td>${esc(r.rank)}</td><td>${esc(r.reside)}</td><td class="n">${r.n ?? ""}</td><td class="n">${r.req != null ? num(r.req) : ""}</td><td class="n">${esc(r.rate)}</td></tr>`))}</div>`;
+  if (s.length) h += `<div><h4>당첨 가점</h4>${tbl([["주택형"], ["지역"], ["최저", 1], ["최고", 1], ["평균", 1]],
+    s.map(r => `<tr><td>${esc(r.ty)}</td><td>${esc(r.reside)}</td><td class="n">${esc(r.low)}</td><td class="n">${esc(r.top)}</td><td class="n">${esc(r.avg)}</td></tr>`))}</div>`;
+  h += "</div>";
+  const info = [it.builder && `시공·시행 ${esc(it.builder)}`, it.tel && `문의 ${esc(it.tel)}`].filter(Boolean).join(" · ");
+  if (info) h += `<div class="info">${info}</div>`;
+  const links = [it.url && `<a href="${esc(it.url)}" target="_blank" rel="noopener">공고 원문</a>`,
+    it.home && `<a href="${esc(/^https?:/.test(it.home) ? it.home : "http://" + it.home)}" target="_blank" rel="noopener">분양 홈페이지</a>`,
+    it.addr && `<a href="https://map.naver.com/p/search/${encodeURIComponent(it.addr)}" target="_blank" rel="noopener">지도</a>`].filter(Boolean);
+  if (links.length) h += `<div class="links">${links.join("")}</div>`;
+  return h;
+}
+
+function kpis() {
+  const base = ALL;
+  const c = st => base.filter(x => x._st === st).length;
+  const month = TODAY.slice(0, 7);
+  const k = (key, color, soft, icon, v, label, sub) => `<div class="kpi${$("status").value === key ? " sel" : ""}" data-st="${key}" style="--c:var(${color});--cs:var(${soft})" role="button" tabindex="0">
+    <div class="ic">${icon}</div><div class="v">${num(v)}<small>건</small></div><div class="l">${label}</div><div class="s">${sub}</div></div>`;
+  const I = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${p}</svg>`;
+  $("kpis").innerHTML =
+    k("open", "--good", "--good-bg", I('<path d="M20 6 9 17l-5-5"/>'), c("open"), "접수중", "지금 신청 가능") +
+    k("upcoming", "--sky", "--sky-soft", I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), c("upcoming"), "접수예정", "공고 났고 접수 전") +
+    k("wait", "--warn", "--warn-bg", I('<path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/>'), c("wait"), "발표대기", "접수 끝, 당첨자 발표 전") +
+    k("", "--sun", "--sun-soft", I('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+      base.filter(x => (x.notice || "").startsWith(month)).length, "이번 달 공고", "전체 상태 보기");
+  document.querySelectorAll(".kpi[data-st]").forEach(el => el.onclick = () => { $("status").value = el.dataset.st; if (!el.dataset.st) $("period").value = "30"; shown = PAGE; render(); });
+}
+function kindsBar() {
+  const counts = {};
+  ALL.forEach(x => counts[x._k] = (counts[x._k] || 0) + 1);
+  $("kinds").innerHTML = '<span class="lbl">종류</span>' + KINDS.filter(k => counts[k[0]]).map(([key, label, color]) =>
+    `<button type="button" data-k="${esc(key)}" class="${kindSel.has(key) ? "on" : ""}" style="--k:var(${color})">${esc(label)}<span class="n">${num(counts[key])}</span></button>`).join("");
+  $("kinds").querySelectorAll("button").forEach(b => b.onclick = () => {
+    kindSel.has(b.dataset.k) ? kindSel.delete(b.dataset.k) : kindSel.add(b.dataset.k);
+    b.classList.toggle("on"); shown = PAGE; render();
+  });
+}
+
+function render() {
+  saveState();
+  kpis();
+  const list = sorted(filtered());
+  $("count").textContent = `${num(list.length)}건`;
+  $("list").innerHTML = list.length ? list.slice(0, shown).map(card).join("")
+    : `<div class="empty">조건에 맞는 공고가 없습니다. 상태나 공고일 기간을 넓혀 보세요.</div>`;
+  $("more").hidden = list.length <= shown;
+  $("more").textContent = `더 보기 (${num(list.length - shown)}건 남음)`;
+  const byId = Object.fromEntries(list.slice(0, shown).map(x => [x.id, x]));
+  $("list").querySelectorAll("details[data-id]").forEach(d => d.addEventListener("toggle", () => {
+    if (d.open && !d.dataset.done) { d.insertAdjacentHTML("beforeend", detail(byId[d.dataset.id])); d.dataset.done = 1; }
+  }));
+}
+
+// 검색 조건은 주소(#)에 남겨 즐겨찾기·공유가 되게
+const FIELDS = ["q", "sido", "status", "period", "sort", "minUnits"], CHECKS = ["spec", "ceil", "hasRate"];
+function saveState() {
+  const p = new URLSearchParams();
+  FIELDS.forEach(f => { if ($(f).value) p.set(f, $(f).value); });
+  CHECKS.forEach(f => { if ($(f).checked) p.set(f, "1"); });
+  if (kindSel.size) p.set("kind", [...kindSel].join(","));
+  history.replaceState(null, "", "#" + p.toString());
+}
+function loadState() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  FIELDS.forEach(f => { if (p.has(f)) $(f).value = p.get(f); });
+  CHECKS.forEach(f => { $(f).checked = p.get(f) === "1"; });
+  (p.get("kind") || "").split(",").filter(Boolean).forEach(k => kindSel.add(k));
+}
+
+async function load() {
+  let d;
+  try {
+    const r = await fetch("cheongyak.php?data=1", { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 401) { location.reload(); return; }
+    d = await r.json();
+  } catch (e) {
+    $("list").innerHTML = `<div class="empty">데이터를 불러오지 못했습니다 (${esc(e.message)})</div>`;
+    return;
+  }
+  if (d.missing) {
+    $("upd").textContent = "아직 수집 전";
+    $("list").innerHTML = `<div class="empty">아직 청약 데이터가 없습니다. PC에서 <b>python cheongyak_collect.py --force</b> 실행 뒤 <b>python pc_run.py --no-run</b>으로 올려 주세요.</div>`;
+    return;
+  }
+  ALL = (d.items || []).filter(x => x.name).map(prep);
+  $("upd").innerHTML = `<span class="dot${(d.errors || []).length ? " err" : ""}"></span>${esc((d.updated || "").replace("T", " ").slice(0, 16))} 수집 · <span class="long">${num(ALL.length)}건</span>`;
+  if ((d.errors || []).length) {
+    $("warn").innerHTML = `<div class="warn-box">일부를 받지 못해 지난번 자료로 보여 주는 부분이 있습니다.<ul>${d.errors.slice(0, 5).map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+  }
+  const sidos = [...new Set(ALL.map(x => x.sido).filter(Boolean))].sort((a, b) => (SIDO_ORDER.indexOf(a) + 99) % 99 - (SIDO_ORDER.indexOf(b) + 99) % 99 || a.localeCompare(b));
+  $("sido").innerHTML = '<option value="">전체 지역</option>' + sidos.map(s => `<option>${esc(s)}</option>`).join("");
+  loadState();
+  kindsBar();
+  render();
+}
+
+let tmr;
+$("q").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(() => { shown = PAGE; render(); }, 200); });
+["sido", "status", "period", "sort", "minUnits", "spec", "ceil", "hasRate"].forEach(id => $(id).addEventListener("change", () => { shown = PAGE; render(); }));
+$("more").onclick = () => { shown += PAGE; render(); };
+$("reset").onclick = () => {
+  $("q").value = ""; $("sido").value = ""; $("status").value = "active"; $("period").value = "90"; $("sort").value = "start"; $("minUnits").value = "";
+  CHECKS.forEach(f => $(f).checked = false); kindSel.clear(); kindsBar(); shown = PAGE; render();
+};
+$("menuBtn").addEventListener("click", () => document.body.classList.toggle("side-open"));
+document.addEventListener("click", e => {
+  if (document.body.classList.contains("side-open") && !e.target.closest("#side") && !e.target.closest("#menuBtn")) document.body.classList.remove("side-open");
+});
+load();
+</script>
+</body>
+</html>

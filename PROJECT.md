@@ -38,6 +38,7 @@
    research.php   주소 하나 직접 조사 (비밀번호: research) → research_api.php → solar_lib.php
    map.php        시군 조례 지도·리별 가능 범위·번지별 판정 (비밀번호: research)
    settings.php   조회 설정 저장 (SETTINGS_PASSWORD)
+   cheongyak.php  청약 정보 검색 (비밀번호: main) — PC가 올린 cy_data.json을 화면에서 필터
 ```
 
 - **2026-10-22부터 호스팅이 PHP의 exec를 막아** 서버에서 파이썬을 못 돌린다 → 수집은 PC에서, 서버는 화면과 주소 조사(PHP로 옮긴 판정 엔진)만 한다.
@@ -67,6 +68,7 @@
 | `landuse.py` | 브이월드 용도지역 조회 + 1차 스크리닝, PNU 변환 |
 | `setback.py` | 주거지·도로 이격 측정, 9.18 전후 비교 |
 | `research.py` | 주소 하나 판정 (CLI). 서버판은 `server/solar_lib.php` |
+| `cheongyak_collect.py` | 청약 정보 수집 (청약홈 분양정보·경쟁률, LH 분양임대공고) → `cy_data.json`. pc_run.py가 알림 수집 뒤 부름(3시간 간격). 캐시 `cy_cache.json`. `--check`로 API 신청 상태 확인, `--force`로 바로 수집 |
 | `search_collect.py` | 물건 검색 페이지 데이터. 온비드는 시도, 법원경매는 시군구 단위로 `SEARCH_REFRESH_HOURS`(24)마다 새로 조회, 한 실행 `SEARCH_BUDGET_MIN`(10분)·온비드 하루 `SEARCH_ONBID_MAX_CALLS`(400)회까지. 상태 `search_state.json`, 결과 `search_out/srch_<시도코드>.json`·`srch_meta.json`. `--status`로 지역별 조회 시각 |
 | `mirror.py` | 웍스 드라이브 사본. `python mirror.py --all` 이면 전체 해시 비교 |
 | `backup.ps1` | 주간 전체 백업 (robocopy, 한 스레드) |
@@ -152,6 +154,7 @@
 - 온비드 PNU 11번째 자리(산)는 0/1, 표준은 1/2 → 변환 필요.
 - 한전: 옛 시 코드(화성 590)·옛 읍면명(향남면)을 쓰는 곳이 있음, 빠른 연속 호출 시 401, 단위 kW, `Accept: application/json`이면 406.
 - 브이월드: 해외 IP 차단 (PC·호스팅은 국내라 직접 호출). 호스팅 WAF가 쿼리 속 `https://`와 Accept 헤더 없는 요청을 403 차단.
+- 청약: 청약홈(api.odcloud.kr, data.go.kr 15098547·15098905)과 LH(B552555/lhLeaseNoticeInfo1, 15058530)는 같은 공공데이터포털 키를 쓰지만 서비스마다 활용신청이 필요. LH는 국내 IP 필요.
 - 법원경매: 상세 딥링크 불가 → 사건검색 화면 + 사건번호 복사 버튼. 요청 간격 지킬 것.
 - law.go.kr·법원 사이트는 부하를 적게 (연속 요청 자제).
 

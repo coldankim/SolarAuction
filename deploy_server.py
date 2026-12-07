@@ -158,6 +158,9 @@ def main():
             print("  ✕ /public_html/" + old)
     put(b'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=research.php"><a href="research.php">research</a>\n',
         "/public_html/research.html")  # 예전 주소로 들어오면 새 주소로
+    # 청약 정보 검색 (데이터 cy_data.json은 pc_run.py가 수집 때마다 올림)
+    put(open(os.path.join(BASE, "docs", "cheongyak.html"), "rb").read(), f"{APP}/view_cheongyak.html")
+    put(open(os.path.join(BASE, "server", "cheongyak.php"), "rb").read(), "/public_html/cheongyak.php")
     f.quit()
     print("배포 완료:", SITE)
 
