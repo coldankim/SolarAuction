@@ -12,7 +12,7 @@
   .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kpi { cursor: pointer; }
   .kpi.sel { outline: 2px solid var(--c); outline-offset: -2px; }
-  .fgrid { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .fgrid { display: grid; grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)); gap: 8px; }
   .fgrid input[type=search], .fgrid select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
          background: var(--card); color: var(--text); }
   .kinds { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
@@ -123,7 +123,8 @@
         <div class="panel-b">
           <div class="fgrid">
             <input type="search" id="q" placeholder="단지명 · 주소 · 시공사 검색 (예: 힐스테이트, 화성시)" aria-label="검색어">
-            <select id="sido" aria-label="지역"><option value="">전체 지역</option></select>
+            <select id="sido" aria-label="시도"><option value="">전체 시도</option></select>
+            <select id="sgg" aria-label="시군구"><option value="">전체 시군구</option></select>
             <select id="status" aria-label="상태">
               <option value="active">접수예정 + 접수중</option>
               <option value="open">접수중</option>
@@ -207,7 +208,21 @@ function rateNum(r) {
   const m = s.replace(/,/g, "").match(/[\d.]+/);
   return m ? parseFloat(m[0]) : 0;
 }
+// 주소에서 시군구: "경기도 화성시 송산면 …" → 화성시, "경기도 성남시 분당구 …" → 성남시 (화면에는 성남시 분당구)
+const SIDO_TOKEN = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)$|(특별시|광역시|특별자치시|특별자치도|도)$/;
+function sggOf(addr, sido) {
+  if (sido === "세종") return ["세종시", "세종시"];
+  const t = String(addr || "").replace(/[(),]/g, " ").split(/\s+/).filter(Boolean);
+  let i = 0;
+  if (t[0] && SIDO_TOKEN.test(t[0])) i = 1;
+  const a = t[i] || "";
+  if (!/^[가-힣]{1,6}[시군구]$/.test(a)) return ["", ""];
+  const b = t[i + 1] || "";
+  if (a.endsWith("시") && /^[가-힣]{1,5}구$/.test(b)) return [a, a + " " + b];
+  return [a, a];
+}
 function prep(it) {
+  [it._sgg, it._sggFull] = sggOf(it.addr || it.area, it.sido);
   it._st = statusOf(it);
   it._k = kindKey(it);
   const rates = (it.cmpet || []).map(c => rateNum(c.rate)).filter(x => x > 0);
@@ -218,16 +233,37 @@ function prep(it) {
   it._txt = [it.name, it.addr, it.area, it.builder, it.sub, it.kname].join(" ").toLowerCase();
   return it;
 }
+// LH 공고는 주소가 없어서 공고명에 나온 시군구 이름(같은 시도 안)으로 추정한다. 예) "화성동탄2 A-4 행복주택" → 화성시
+function guessSgg() {
+  const bySido = {};
+  ALL.forEach(x => { if (x._sgg && x.sido) (bySido[x.sido] ||= new Set()).add(x._sgg); });
+  ALL.forEach(x => {
+    if (x._sgg || x.src !== "LH") return;
+    for (const g of bySido[x.sido] || []) {
+      const base = g.replace(/[시군]$/, "");
+      if (base.length >= 2 && x.name.includes(base)) { x._sgg = x._sggFull = g; x._sggGuess = true; break; }
+    }
+  });
+  ALL.forEach(x => { x._txt += " " + (x._sggFull || "").toLowerCase(); });
+}
+function fillSgg() {
+  const sido = $("sido").value, cur = $("sgg").value;
+  const keys = [...new Set(ALL.filter(x => x._sgg && (!sido || x.sido === sido)).map(x => x.sido + " " + x._sgg))]
+    .sort((a, b) => a.localeCompare(b, "ko"));
+  $("sgg").innerHTML = '<option value="">전체 시군구</option>' + keys.map(k => `<option value="${esc(k)}">${esc(sido ? k.split(" ").slice(1).join(" ") : k)}</option>`).join("");
+  $("sgg").value = keys.includes(cur) ? cur : "";
+}
 const won = m => m == null ? "" : m >= 10000 ? (m / 10000).toFixed(m % 10000 ? 1 : 0).replace(/\.0$/, "") + "억" : num(m) + "만";
 const md = d => d ? d.slice(5).replace("-", ".") : "";
 
 function filtered() {
-  const q = $("q").value.trim().toLowerCase(), sido = $("sido").value, st = $("status").value, per = $("period").value;
+  const q = $("q").value.trim().toLowerCase(), sido = $("sido").value, sgg = $("sgg").value, st = $("status").value, per = $("period").value;
   const minU = parseInt($("minUnits").value || "0", 10);
   const since = per ? new Date(Date.now() - per * 86400000).toISOString().slice(0, 10) : "";
   const words = q ? q.split(/\s+/) : [];
   return ALL.filter(it =>
     (!sido || it.sido === sido) &&
+    (!sgg || it.sido + " " + it._sgg === sgg) &&
     (!st || (st === "active" ? it._st === "open" || it._st === "upcoming" : it._st === st)) &&
     (!since || (it.notice || "") >= since) &&
     (!kindSel.size || kindSel.has(it._k)) &&
@@ -267,7 +303,8 @@ function card(it) {
   ].join("");
   const link = it.url || it.home;
   const name = link ? `<a class="cy-name" href="${esc(link)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : `<span class="cy-name">${esc(it.name)}</span>`;
-  const where = [it.sido && it.sido !== it.area ? it.sido : "", it.addr || it.area].filter(Boolean).join(" · ");
+  const region = [it.sido, it._sggFull].filter(Boolean).join(" ") + (it._sggGuess ? " (공고명 기준)" : "");
+  const where = [region, it.addr && it.addr !== region ? it.addr : ""].filter(Boolean).join(" · ");
   let side = "";
   if (it._rate != null) side = `<div class="big">${it._rate.toLocaleString("ko-KR", { maximumFractionDigits: 2 })} : 1</div><div class="s">최고 경쟁률</div>`;
   else if (it._pmin != null) side = `<div class="big">${won(it._pmin)}${it._pmax !== it._pmin ? "~" + won(it._pmax) : ""}</div><div class="s">최고 분양가 (주택형별)</div>`;
@@ -352,17 +389,18 @@ function render() {
 }
 
 // 검색 조건은 주소(#)에 남겨 즐겨찾기·공유가 되게
-const FIELDS = ["q", "sido", "status", "period", "sort", "minUnits"], CHECKS = ["spec", "ceil", "hasRate"];
+const FIELDS = ["q", "sido", "sgg", "status", "period", "sort", "minUnits"], CHECKS = ["spec", "ceil", "hasRate"];
 function saveState() {
   const p = new URLSearchParams();
   FIELDS.forEach(f => { if ($(f).value) p.set(f, $(f).value); });
+  if (!$("status").value) p.set("status", "all");  // '전체 상태'도 새로고침 뒤 유지
   CHECKS.forEach(f => { if ($(f).checked) p.set(f, "1"); });
   if (kindSel.size) p.set("kind", [...kindSel].join(","));
   history.replaceState(null, "", "#" + p.toString());
 }
 function loadState() {
   const p = new URLSearchParams(location.hash.slice(1));
-  FIELDS.forEach(f => { if (p.has(f)) $(f).value = p.get(f); });
+  FIELDS.forEach(f => { if (p.has(f)) $(f).value = p.get(f) === "all" ? "" : p.get(f); });
   CHECKS.forEach(f => { $(f).checked = p.get(f) === "1"; });
   (p.get("kind") || "").split(",").filter(Boolean).forEach(k => kindSel.add(k));
 }
@@ -388,7 +426,11 @@ async function load() {
     $("warn").innerHTML = `<div class="warn-box">일부를 받지 못해 지난번 자료로 보여 주는 부분이 있습니다.<ul>${d.errors.slice(0, 5).map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
   }
   const sidos = [...new Set(ALL.map(x => x.sido).filter(Boolean))].sort((a, b) => (SIDO_ORDER.indexOf(a) + 99) % 99 - (SIDO_ORDER.indexOf(b) + 99) % 99 || a.localeCompare(b));
-  $("sido").innerHTML = '<option value="">전체 지역</option>' + sidos.map(s => `<option>${esc(s)}</option>`).join("");
+  $("sido").innerHTML = '<option value="">전체 시도</option>' + sidos.map(s => `<option>${esc(s)}</option>`).join("");
+  guessSgg();
+  const p0 = new URLSearchParams(location.hash.slice(1));
+  if (p0.get("sido")) $("sido").value = p0.get("sido");
+  fillSgg();
   loadState();
   kindsBar();
   render();
@@ -396,10 +438,11 @@ async function load() {
 
 let tmr;
 $("q").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(() => { shown = PAGE; render(); }, 200); });
-["sido", "status", "period", "sort", "minUnits", "spec", "ceil", "hasRate"].forEach(id => $(id).addEventListener("change", () => { shown = PAGE; render(); }));
+$("sido").addEventListener("change", fillSgg);
+["sido", "sgg", "status", "period", "sort", "minUnits", "spec", "ceil", "hasRate"].forEach(id => $(id).addEventListener("change", () => { shown = PAGE; render(); }));
 $("more").onclick = () => { shown += PAGE; render(); };
 $("reset").onclick = () => {
-  $("q").value = ""; $("sido").value = ""; $("status").value = "active"; $("period").value = "90"; $("sort").value = "start"; $("minUnits").value = "";
+  $("q").value = ""; $("sido").value = ""; fillSgg(); $("status").value = "active"; $("period").value = "90"; $("sort").value = "start"; $("minUnits").value = "";
   CHECKS.forEach(f => $(f).checked = false); kindSel.clear(); kindsBar(); shown = PAGE; render();
 };
 $("menuBtn").addEventListener("click", () => document.body.classList.toggle("side-open"));
