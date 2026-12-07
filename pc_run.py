@@ -5,6 +5,7 @@
   python pc_run.py --pull     처음 한 번: 서버의 기록·캐시·카카오 토큰을 PC로 가져오기 (PC 것을 덮어씀)
   python pc_run.py --no-run   실행 없이 올리기만 (점검용)
   python pc_run.py --no-search 물건 검색 데이터 수집(search_collect.py)은 건너뛰기
+  python pc_run.py --search    물건 검색 데이터만 수집하고 올리기 (알림 수집 없이)
 
 Windows 작업 스케줄러가 2시간마다 부른다 (pc_task_install.ps1).
 웹 화면에서 바꾼 조회 설정(settings.json)은 실행 때마다 서버에서 받아 온다.
@@ -178,6 +179,9 @@ def main():
     if not fh:
         return log("이미 실행 중이라 건너뜀")
     args = sys.argv[1:]
+    if "--search" in args:  # 물건 검색 데이터만 (수집 + 올리기)
+        search_step()
+        return log("검색 데이터만 실행 완료")
     ftp = Ftp()
     try:
         if "--pull" in args:
