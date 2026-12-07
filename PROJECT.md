@@ -25,11 +25,17 @@
 ```
 [내 PC 작업 스케줄러: SolarAuction, 08:17~22:17 2시간마다]
    pythonw C:\Solar_Notice\pc_run.py
+     0) GitHub에 새 코드가 있으면 받고(auto_update.py) 새 코드로 다시 시작
      1) 서버에서 settings.json(웹 화면에서 바꾼 조회 지역 등) 받기 (FTP)
      2) onbid_alert.py 실행 → 온비드·법원경매 수집, 한전·브이월드 판정, 알림 전송, dash_data.json 생성
      3) 결과·기록·캐시를 서버(아이비호스팅)로 올리기 (FTP)
      3-1) search_collect.py → 물건 검색 페이지용 전국 경매·공매 데이터 (오래된 지역부터 10분까지), 바뀐 srch_*.json만 올리기
      4) mirror.py → 네이버 웍스 드라이브에 사본 (바뀐 파일만, 한 개씩, 해시 확인)
+
+[내 PC 작업 스케줄러: SolarAuction_Update, 5분마다]
+   pythonw C:\Solar_Notice\auto_update.py
+     GitHub main이 바뀌었을 때만 git merge --ff-only → server/·docs/ 등이 바뀌었으면 deploy_server.py
+     → 텔레그램 "새 코드 반영 완료". 수집 중(pc_run.lock)이면 건너뜀. PC에서 고친 파일과 겹치면 안 바꾸고 텔레그램으로 알림
 
 [아이비호스팅 https://solarnitice.ivyro.net (PHP만 동작)]
    index.php      대시보드 (비밀번호: main)
@@ -72,7 +78,9 @@
 | `search_collect.py` | 물건 검색 페이지 데이터. 온비드는 시도, 법원경매는 시군구 단위로 `SEARCH_REFRESH_HOURS`(24)마다 새로 조회, 한 실행 `SEARCH_BUDGET_MIN`(10분)·온비드 하루 `SEARCH_ONBID_MAX_CALLS`(400)회까지. 상태 `search_state.json`, 결과 `search_out/srch_<시도코드>.json`·`srch_meta.json`. `--status`로 지역별 조회 시각 |
 | `mirror.py` | 웍스 드라이브 사본. `python mirror.py --all` 이면 전체 해시 비교 |
 | `backup.ps1` | 주간 전체 백업 (robocopy, 한 스레드) |
-| `pc_task_install.ps1` | 작업 스케줄러 두 개 등록 |
+| `auto_update.py` | GitHub 새 코드 받기 + 필요하면 서버 배포 (5분마다, pc_run 시작 때도). 상태 `logs/update_state.json`(마지막 배포 커밋), 로그는 `logs/pc_run.log`의 "[업데이트]" 줄. 5분 작업이 없으면 pc_run이 `schtasks`로 등록 |
+| `update_now.bat` | 더블클릭: 지금 바로 새 코드 받기·배포 (`auto_update.py --now`) |
+| `pc_task_install.ps1` | 작업 스케줄러 세 개 등록 (수집, 5분 업데이트, 주간 백업) |
 | `deploy_server.py` | 서버로 코드·화면 배포 (FTP). `--with-data`는 처음 한 번만 |
 | `config.env` | 공개 가능한 운영 설정 (최대 알림 수, 링크, 법원경매 사용 여부 등) |
 | `settings.json` | 조회 지역·물건 조건·kW 기준. **웹 설정 화면에서 바꾸고**, 수집 때마다 서버에서 받아 옴 |
@@ -120,7 +128,7 @@
 |---|---|
 | 조회 지역·kW 기준 바꾸기 | 대시보드 설정 화면 (SETTINGS_PASSWORD) → 다음 수집부터 반영 |
 | 지금 바로 한 번 수집 | `python C:\Solar_Notice\pc_run.py` (또는 작업 스케줄러에서 SolarAuction 실행) |
-| 코드·화면 고친 뒤 서버 반영 | `python deploy_server.py` |
+| 코드·화면 고친 뒤 PC·서버 반영 | **GitHub에서 PR 병합만 하면 5분 안에 자동** (텔레그램으로 알림). 바로 하려면 `update_now.bat` 더블클릭. 직접: `python deploy_server.py` |
 | 페이지 비밀번호 바꾸기 | `API_key.env`의 `PAGE_PW_MAIN` / `PAGE_PW_RESEARCH` 수정 → `python deploy_server.py` |
 | 실행 기록 보기 | `logs/pc_run.log`(요약), `logs/pc_stdout.log`(상세), 대시보드 상단 "마지막 실행" |
 | 텔레그램 chat_id 확인 | `python onbid_alert.py --telegram-chat-id` |
@@ -162,6 +170,7 @@
 - 파일 저장은 `임시파일 → kepco.safe_replace` (Windows에서 다른 프로그램이 잡고 있으면 재시도).
 - 판정 규칙을 고치면 파이썬(`kepco/landuse/setback/onbid_alert`)과 PHP(`server/solar_lib.php`) 둘 다 고친다.
 - 커밋은 `C:\Solar_Notice`에서. 브라우저 로그인 폼에 비밀번호를 대신 입력하지 않는다 (테스트는 `.claude/mock_server.py` + 쿠키 파일).
+- PC 폴더의 추적 파일을 직접 고치면 자동 업데이트가 그 파일과 겹칠 때 멈춘다 (텔레그램 알림). 고칠 것은 GitHub PR로.
 
 ## 8. 개발 연혁 (요약)
 

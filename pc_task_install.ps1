@@ -16,6 +16,14 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 Register-ScheduledTask -TaskName "SolarAuction" -Description "태양광 경매 공매 알림 (pc_run.py)" `
     -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 
+# 5분마다 GitHub 새 코드 확인 (auto_update.py: 바뀌었을 때만 받고, 서버 파일이 바뀌었으면 배포. 수집 중에는 건너뜀)
+$uAction = New-ScheduledTaskAction -Execute $py -Argument "auto_update.py" -WorkingDirectory $dir
+$uTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
+$uSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 20) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName "SolarAuction_Update" -Description "태양광 경매 공매 알림 새 코드 받기·배포 (auto_update.py)" `
+    -Action $uAction -Trigger $uTrigger -Settings $uSettings -Force | Out-Null
+
 # 매주 월요일 12:40 폴더 전체 백업 (backup.ps1 → 내 드라이브\Backup\Solar_Notice_backup)
 $bAction = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $dir `
     -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $dir 'backup.ps1')`""

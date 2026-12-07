@@ -6,6 +6,10 @@
   python pc_run.py --no-run   실행 없이 올리기만 (점검용)
   python pc_run.py --no-search 물건 검색 데이터 수집(search_collect.py)은 건너뛰기
   python pc_run.py --search    물건 검색 데이터만 수집하고 올리기 (알림 수집 없이)
+  python pc_run.py --no-update GitHub 새 코드 확인 없이 실행
+
+시작할 때 GitHub에 병합된 새 코드가 있으면 받아서(auto_update.py) 새 코드로 다시 시작하고,
+서버 파일이 바뀌었으면 deploy_server.py도 자동으로 돌린다. (새 코드 확인은 5분마다 따로도 돈다)
 
 Windows 작업 스케줄러가 2시간마다 부른다 (pc_task_install.ps1).
 웹 화면에서 바꾼 조회 설정(settings.json)은 실행 때마다 서버에서 받아 온다.
@@ -19,6 +23,7 @@ import subprocess
 import sys
 import time
 
+import auto_update  # 새 코드 받기·서버 배포 (pc_run.lock 공유)
 import kepco  # safe_replace
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -134,14 +139,29 @@ def pull_all(ftp):
 
 
 def lock():
-    """같은 PC에서 겹쳐 실행되지 않게 (앞 실행이 길어질 때)."""
-    import msvcrt
-    fh = open(os.path.join(BASE, "pc_run.lock"), "a+")
+    """같은 PC에서 겹쳐 실행되지 않게 (앞 실행이 길어질 때). 자동 업데이트(auto_update.py)와 같은 잠금이라
+    업데이트가 잠깐 잡고 있으면 3분까지 기다린다."""
+    return auto_update.lock(wait_sec=180)
+
+
+def self_update(fh, args):
+    """GitHub에 새 코드가 있으면 받고(필요하면 서버 배포까지), 코드가 바뀌었으면 새 코드로 다시 실행한다.
+    반환: 다시 실행했으면 그 결과 코드, 아니면 None. 업데이트가 실패해도 수집은 지금 코드로 계속한다."""
     try:
-        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-    except OSError:
+        files = auto_update.update()
+    except Exception as e:
+        log(f"자동 업데이트 확인 실패 (지금 코드로 계속): {type(e).__name__}: {e}")
+        files = []
+    try:
+        auto_update.ensure_task()  # 5분마다 새 코드 확인하는 작업이 없으면 등록
+    except Exception as e:
+        log(f"{auto_update.TASK_NAME} 등록 확인 실패: {type(e).__name__}: {e}")
+    if not files:
         return None
-    return fh
+    log("새 코드로 다시 시작")
+    auto_update.unlock(fh)
+    return subprocess.run([sys.executable, os.path.join(BASE, "pc_run.py"), *args, "--no-update"], cwd=BASE,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
 
 
 def run_cheongyak():
@@ -197,6 +217,12 @@ def main():
     if not fh:
         return log("이미 실행 중이라 건너뜀")
     args = sys.argv[1:]
+    if "--no-update" not in args:
+        rc = self_update(fh, args)
+        if rc is not None:
+            if rc:
+                sys.exit(rc)
+            return
     if "--search" in args:  # 물건 검색 데이터만 (수집 + 올리기)
         search_step()
         return log("검색 데이터만 실행 완료")
