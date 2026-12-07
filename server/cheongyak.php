@@ -14,7 +14,7 @@ if (isset($_GET['data'])) {
     readfile($f);
     exit;
 }
-sa_require_page('main', '청약 정보');
+sa_require_page('main', '청약 물건');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 readfile($APP . '/view_cheongyak.html');

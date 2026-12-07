@@ -26,7 +26,7 @@ if (isset($_GET['f'])) {
     if (!preg_match('/^\d{2}$/', (string)$_GET['f'])) { http_response_code(400); exit; }
     srch_send($APP . '/srch_' . $_GET['f'] . '.json', 600);
 }
-sa_require_page('main', '물건 검색');
+sa_require_page('main', '경매 공매 물건');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 readfile($APP . '/view_search.html');

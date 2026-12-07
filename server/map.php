@@ -65,7 +65,7 @@ if (isset($_GET['cells']) || isset($_GET['at']) || isset($_GET['areas']) || isse
         map_json(array('ok' => false, 'error' => '조회 오류: ' . $e->getMessage()), 502);
     }
 }
-sa_require_page('research', '시군 지도');
+sa_require_page('research', '지도 검색');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 readfile($APP . '/view_map.html');
