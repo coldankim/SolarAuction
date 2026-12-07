@@ -37,3 +37,7 @@ ordin/hist/
 ordin/hist_run.log
 ordin/hist_diff.txt
 ordin/hist_compact.txt
+
+# 물건 검색 페이지 데이터 (search_collect.py)
+search_state.json
+search_out/

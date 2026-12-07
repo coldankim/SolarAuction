@@ -84,6 +84,19 @@ class Court:
                         and (x.get("name") == sgg or " " not in sgg)})
         return [(sd, c) for c in codes]
 
+    def all_regions(self):
+        """공고 중인 물건이 있는 전국 시도·시군구 → [(시도명, 시도코드, 시군구명, 시군구코드)] (물건 검색 수집용).
+        시군구 목록이 없는 시도(세종 등)는 시군구코드 ''로 한 줄."""
+        base = {"pbancMidYn": "Y", "srchDvsCd": "B", "pbancDvsCd": "FB"}
+        out = []
+        for sd in self._post("/pgj002/selectAdongSdLst.on", base).get("adongSdLst") or []:
+            sggs = self._post("/pgj002/selectAdongSggLst.on", {**base, "adongSdCd": sd["code"]}).get("adongSggLst") or []
+            if not sggs:
+                out.append((sd.get("name"), sd["code"], "", ""))
+            for g in sggs:
+                out.append((sd.get("name"), sd["code"], g.get("name") or "", g["code"]))
+        return out
+
     def search(self, sd, sgg):
         """부동산 매각 물건 전체(모든 페이지)."""
         info = {k: "" for k in SEARCH_KEYS}
@@ -145,6 +158,7 @@ def to_items(rows):
             "lctnEmdNm": x.get("hjguDong"),
             "landSqms": _area(x.get("areaList")) if land else None,
             "bldSqms": None,
+            "areaText": (x.get("areaList") or "").strip()[:120],
             "alcYn": "Y" if "지분" in (x.get("mulBigo") or "") else "N",
             "ltnoPnu": None,
             "note": (x.get("mulBigo") or "").strip()[:80],

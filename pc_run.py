@@ -4,6 +4,7 @@
   python pc_run.py            설정 받기 → onbid_alert.py 실행 → 결과를 서버(대시보드)로 올리기
   python pc_run.py --pull     처음 한 번: 서버의 기록·캐시·카카오 토큰을 PC로 가져오기 (PC 것을 덮어씀)
   python pc_run.py --no-run   실행 없이 올리기만 (점검용)
+  python pc_run.py --no-search 물건 검색 데이터 수집(search_collect.py)은 건너뛰기
 
 Windows 작업 스케줄러가 2시간마다 부른다 (pc_task_install.ps1).
 웹 화면에서 바꾼 조회 설정(settings.json)은 실행 때마다 서버에서 받아 온다.
@@ -30,6 +31,7 @@ STATE = ["seen_items.json", "state.json", "kepco_cache.json", "landuse_cache.jso
 UPLOAD = [DATA_FILE] + STATE + ["onbid_alert.log"]
 LOG = os.path.join(BASE, "logs", "pc_run.log")
 RUN_TIMEOUT = 40 * 60
+SEARCH_TIMEOUT = 25 * 60  # 물건 검색 수집 (search_collect.py 자체 예산은 SEARCH_BUDGET_MIN, 기본 10분)
 
 
 def log(msg):
@@ -137,6 +139,39 @@ def lock():
     return fh
 
 
+def search_step():
+    """물건 검색 페이지 데이터: search_collect.py(시간 예산 안에서 오래된 지역부터) → 바뀐 파일만 서버로.
+    실패해도 알림 수집에는 영향 없음."""
+    import json
+    import search_collect as sc
+    t0 = time.time()
+    with open(os.path.join(BASE, "logs", "pc_stdout.log"), "a", encoding="utf-8") as out:
+        try:
+            rc = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), "-u", "search_collect.py"],
+                                cwd=BASE, env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1"),
+                                stdout=out, stderr=subprocess.STDOUT, timeout=SEARCH_TIMEOUT,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+        except subprocess.TimeoutExpired:
+            rc = "시간 초과"
+    log(f"검색 데이터 수집 끝 (결과 {rc}, {int(time.time() - t0)}초)")
+    upath = os.path.join(sc.OUT_DIR, "uploaded.json")
+    uploaded = sc.read_json(upath, {})
+    files = sc.changed_files(uploaded)
+    if not files:
+        return
+    ftp = Ftp()
+    try:
+        # 물건 파일을 먼저, 목록(meta)은 마지막에 → 화면이 없는 파일을 가리키지 않게
+        for fn, b, h in sorted(files, key=lambda x: x[0] == "srch_meta.json"):
+            ftp.put(fn, b)
+            uploaded[fn] = h
+    finally:
+        ftp.close()
+        with open(upath, "w", encoding="utf-8") as f:
+            json.dump(uploaded, f)
+    log(f"검색 데이터 올림: {len(files)}개 ({sum(len(b) for _, b, _ in files) // 1024:,}KB)")
+
+
 def main():
     rotate_log()
     fh = lock()
@@ -177,6 +212,11 @@ def main():
         log("서버로 올림: " + ", ".join(n for n in UPLOAD if os.path.exists(os.path.join(BASE, n))))
     finally:
         ftp.close()
+    if "--no-run" not in args and "--no-search" not in args:
+        try:
+            search_step()
+        except Exception as e:  # 검색 페이지 데이터는 알림과 별개라 실패해도 계속
+            log(f"검색 데이터 실패: {type(e).__name__}: {e}")
     try:
         import mirror
         n, bad = mirror.mirror()
