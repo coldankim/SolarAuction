@@ -244,6 +244,9 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
     else {
         $d = json_decode($body, true);
         if (!is_array($d)) throw new SolarErr('한전 API 응답 해석 실패');
+        // 200인데 오류만 온 경우(인증키 만료 등): 빈 결과로 캐시하지 않는다
+        if (!isset($d['data'])) foreach (array('errMsg', 'errorMsg', 'error', 'message', 'resultMsg', 'resultCode', 'errCd', 'msg') as $k)
+            if (isset($d[$k])) throw new SolarErr('한전 조회 거부 (인증키 확인 필요): ' . mb_substr(json_encode($d, JSON_UNESCAPED_UNICODE), 0, 150, 'UTF-8'));
         $rows = isset($d['data']) && $d['data'] ? $d['data'] : array();
     }
     sl_cache_put('kepco', $key, $rows);

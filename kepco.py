@@ -21,6 +21,9 @@ CACHE_TTL = 20 * 3600  # 같은 주소는 하루 한 번만 조회
 MIN_INTERVAL = 1.0  # 초. 한전 API 연속 호출 제한 대응
 STALE_TTL = 90 * 86400  # 한전이 응답하지 않을 때 대신 쓸 예전 조회 결과 보관 기간
 
+# 한전이 200으로 오류만 돌려줄 때 쓰는 키 이름 (정상 응답에는 data가 있다)
+ERR_KEYS = ("errMsg", "errorMsg", "error", "message", "resultMsg", "resultCode", "errCd", "msg")
+
 LEVEL_NAME = {"jibun": "지번", "li": "리 단위", "emd": "읍면동 단위"}
 
 
@@ -61,6 +64,8 @@ class Kepco:
         self._last = 0.0
         self.down = None  # 한전 서버가 응답하지 않으면 그 이유. 이번 실행에서는 더 묻지 않는다
         self.ok = 0  # 이번 실행에서 한전이 정상 응답한 횟수 (복구 감지용)
+        # 한전 서버는 응답하는데 조회를 거부하면 그 이유 (재개 뒤 인증키 재발급이 필요할 때 등)
+        self.rejected = None
 
     def save(self):
         now = time.time()
@@ -97,6 +102,12 @@ class Kepco:
             return f"{self.proxy_url}?{urllib.parse.urlencode(q)}"
         return f"{KEPCO_BASE}{path}?{urllib.parse.urlencode(params)}"
 
+    def _reject(self, why):
+        """서버는 살아 있는데 키·권한 문제로 거부 → 이번 실행에서는 더 묻지 않는다."""
+        self.rejected = why
+        self.down = f"한전 조회 거부: {why}"
+        raise KepcoError(self.down)
+
     def _get(self, path, params):
         # 한전은 연속 호출이 빠르면 401이나 연결 끊김으로 응답한다 → 호출 간격을 두고, 쉬었다가 재시도
         if self.down:
@@ -106,6 +117,7 @@ class Kepco:
         req = urllib.request.Request(url, headers={"Accept": "*/*", "User-Agent": "SolarAuction/1.0"})
         last = ""
         conn_fail = 0
+        codes = []
         for wait in (0, 5, 15, 30):
             if conn_fail >= 2:  # 연결 자체가 두 번 안 되면 한전 측 중단으로 보고 그만 묻는다
                 self.down = last
@@ -122,7 +134,21 @@ class Kepco:
                     if "503.html" in r.geturl():  # 한전 점검 안내 화면으로 넘어감
                         self.down = "한전 서비스 중단(점검 안내 화면)"
                         raise KepcoError(f"한전 서버 접속 안 됨: {self.down}")
-                    data = json.loads(r.read().decode("utf-8")).get("data") or []
+                    body = r.read().decode("utf-8", "replace")
+                    try:
+                        js = json.loads(body)
+                    except ValueError:
+                        if "점검" in body or "503" in body[:2000]:  # 주소만 다른 점검 안내 화면
+                            self.down = "한전 서비스 중단(점검 안내 화면)"
+                            raise KepcoError(f"한전 서버 접속 안 됨: {self.down}")
+                        # 재개 뒤 로그인·안내 화면(HTML)으로 넘어가는 경우 등
+                        self._reject(f"JSON이 아닌 응답 ({r.geturl()[:80]}): {body[:120]!r}")
+                    if not isinstance(js, dict):
+                        self._reject(f"알 수 없는 응답: {body[:120]!r}")
+                    if "data" not in js and any(k in js for k in ERR_KEYS):
+                        # 200인데 오류 메시지만 온 경우 (인증키 만료·미승인 등). 빈 결과로 캐시하면 안 된다
+                        self._reject(f"오류 응답: {body[:200]}")
+                    data = js.get("data") or []
                     self.ok += 1
                     return data
             except urllib.error.HTTPError as e:
@@ -133,14 +159,20 @@ class Kepco:
                     # 한전 전체 점검(2026-11 개인정보 유출 뒤 중단 등) → 재시도해도 소용없어 이번 실행에서는 그만 묻는다
                     self.down = "한전 서비스 중단(503)"
                     raise KepcoError(f"한전 서버 접속 안 됨: {self.down}")
+                if e.code == 403:  # 권한 없음 → 재시도해도 같다
+                    self._reject(f"HTTP 403 {e.read()[:150]!r}")
                 if e.code not in (401, 429, 502, 503, 504):
                     raise KepcoError(f"한전 API 오류 {e.code}: {e.read()[:200]!r}")
                 last = f"HTTP {e.code}"
+                codes.append(e.code)
             except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
                 last = str(e)  # 연결 끊김·시간 초과 → 재시도
                 conn_fail += 1
             except ValueError as e:
                 raise KepcoError(f"한전 API 응답 해석 실패: {e}")
+        if codes and all(c == 401 for c in codes) and len(codes) == 4:
+            # 1분 가까이 쉬어도 계속 401이면 호출 제한이 아니라 인증키 문제로 본다
+            self._reject("HTTP 401이 계속됨 (인증키 만료·재발급 필요 추정)")
         raise KepcoError(f"한전 API 접속 실패 (재시도 4회): {last}")
 
     def lookup(self, metro, city, emd, li=None, jibun=None):
@@ -229,3 +261,33 @@ def parse_address(name, emd_hint=None):
     if jibun.startswith("산"):
         jibun = None  # 산65와 65는 다른 필지라 '산'만 떼고 조회하면 엉뚱한 땅이 됨
     return emd or emd_hint, li, jibun
+
+
+def check():
+    """python kepco.py --check : 인증키로 한전에 한 번 물어보고 상태를 알려 준다 (재발급 키 확인용)."""
+    import onbid_alert
+    env, _ = onbid_alert.load_settings()
+    kp = Kepco(env["KEPCO_API_KEY"])
+    print("한전 전력데이터 개방포털에 확인 중...")
+    try:
+        rows = kp._get(CODE_PATH, {"codeTy": "lglDngMetroCd", "apiKey": kp.api_key, "returnType": "json"})
+    except KepcoError as e:
+        if kp.rejected:
+            print(f"[거부] 한전 서버는 열렸지만 조회를 거부합니다: {kp.rejected}")
+            print("  → bigdata.kepco.co.kr에서 인증키를 다시 받아 API_key.env의 KEPCO_API_KEY를 바꾸세요.")
+        else:
+            print(f"[중단] {e}")
+            print("  → 아직 한전 서비스가 재개되지 않았습니다.")
+        return 1
+    if not rows:
+        print("[확인 필요] 응답은 왔지만 시도 코드가 비어 있습니다.")
+        return 1
+    print(f"[정상] 한전 조회 됩니다. (시도 코드 {len(rows)}개 받음)")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    if "--check" in sys.argv:
+        sys.exit(check())
+    print("사용법: python kepco.py --check")
