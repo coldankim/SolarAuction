@@ -604,6 +604,25 @@ def kepco_watch(env, kp):
                     log(f"한전 복구 알림 전송 실패: {e}")
                     return  # 기록을 남겨 두고 다음 실행에서 다시 보낸다
         st = {"down_since": None, "last_ok": now}
+    elif kp.rejected:
+        # 서버는 다시 응답하지만 조회를 거부 → 인증키 재발급이 필요할 가능성. 한 번만 알린다
+        st["down_since"] = st.get("down_since") or now
+        st["last_fail"] = now
+        st["reason"] = kp.down
+        if not st.get("reject_alerted"):
+            log(f"한전 서버 응답 재개, 그러나 조회 거부: {kp.rejected}")
+            if env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
+                try:
+                    telegram_send(env, f"[태양광 공매 알림] 한전 서버가 다시 응답하지만 계통 조회가 거부됩니다.\n"
+                                       f"이유: {kp.rejected}\n"
+                                       f"bigdata.kepco.co.kr에 로그인해 인증키를 다시 받고 API_key.env의 KEPCO_API_KEY를 바꿔 주세요.\n"
+                                       f"확인: python C:\\Solar_Notice\\kepco.py --check",
+                                  env.get("LINK_URL"))
+                except AlertError as e:
+                    log(f"한전 거부 알림 전송 실패: {e}")
+                    write_json(KEPCO_STATUS, st)
+                    return
+            st["reject_alerted"] = now
     elif kp.down:
         st["down_since"] = st.get("down_since") or now
         st["last_fail"] = now
