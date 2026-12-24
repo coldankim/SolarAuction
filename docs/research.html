@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1224">
+<script src="solar.js?v=1224"></script>
 <style>
   .search { display: flex; gap: 8px; flex-wrap: wrap; }
   .search input { flex: 1 1 320px; min-width: 0; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
@@ -40,7 +41,6 @@
   .thr { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-2); border-radius: 1px; }
   .thr-legend { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .thr-legend i { display: inline-block; width: 2px; height: 12px; background: var(--text-2); margin-right: 5px; vertical-align: -2px; }
-  .ztags { display: flex; gap: 6px; flex-wrap: wrap; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; }
   .links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
              text-decoration: none; color: var(--text-2); background: var(--card); font-size: 13px; }
@@ -152,8 +152,6 @@ function kpi(icon, color, soft, value, label, sub) {
     <div class="v" style="font-size:20px">${value}</div><div class="l">${label}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
 }
 
-// 면적은 항상 평과 ㎡ 둘 다. 1평 = 400/121㎡
-const pyeong = m2 => num(Math.round(m2 * 121 / 400));
 const oldDay = g => g.old ? `${+g.old.slice(0, 4)}년 ${+g.old.slice(5, 7)}월 ${+g.old.slice(8, 10)}일` : "";
 
 function render(d) {
@@ -175,7 +173,7 @@ function render(d) {
       ${kpi("area", "--sky", "--sky-soft", p.area ? `${pyeong(p.area)}<small>평</small>` : "-", "면적", p.area ? `<b>${num(Math.round(p.area))}㎡</b> · 지적도 경계로 잰 값` : "")}
       ${kpi("land", "--sky", "--sky-soft", esc(p.jimok || "-"), "지목", p.jiga ? `공시지가 ${num(+p.jiga)}원/㎡ · ${num(Math.round(p.jiga * 400 / 121))}원/평 (${esc(p.jigaYear || "")})` : "")}
       ${kpi("bolt", gridTone[0], gridTone[1], g.best != null ? `${num(g.best)}<small>kW</small>` : esc(g.label || "-"), "계통 여유 (최대)", esc(g.label || "") + (g.levelName ? ` · ${esc(g.levelName)}` : "") + (g.old ? ` · <b>${esc(oldDay(g))} 값</b>` : ""))}
-      ${kpi("zone", l.grade === "exclude" ? "--sun" : "--leaf", l.grade === "exclude" ? "--sun-soft" : "--leaf-soft", esc(l.label || "-"), "용도지역 1차", esc((l.reasons || l.favorable || []).slice(0, 2).join(", ")))}
+      ${kpi("zone", l.grade === "exclude" ? "--sun" : "--leaf", l.grade === "exclude" ? "--sun-soft" : "--leaf-soft", esc({ exclude: "✕ 불가 추정", cond: "△ 조건부", pass: "○ 가능" }[l.grade] || l.label || "-"), "용도지역 1차", esc((l.reasons || l.favorable || []).slice(0, 2).join(", ")))}
       ${kpi("home", s.grade === "violate" ? "--sun" : "--leaf", s.grade === "violate" ? "--sun-soft" : "--leaf-soft", esc(s.label || "-"), "주거지 이격", esc(s.why || s.basis || ""))}
     </div>
     <div class="detail">
@@ -194,8 +192,7 @@ function render(d) {
       <div class="panel">
         <div class="panel-h"><h2>용도지역 · 지구</h2><span class="hint">브이월드 토지이용계획</span></div>
         <div class="panel-b">
-          <div class="ztags">${(l.zones || []).map(z => `<span class="tag ${(l.reasons || []).includes(z) ? tagCls(l.grade) : ((l.favorable || []).includes(z) ? "pass" : "")}">${esc(z)}</span>`).join("") || `<span class="sub">${esc(l.label || "-")}</span>`}</div>
-          <p class="sub" style="margin:10px 0 0">${l.grade === "exclude" ? "태양광 개발이 사실상 어려운 지역이 포함되어 있습니다." : l.grade === "cond" ? "허가·협의·면적 제한 등 확인이 필요한 지역이 포함되어 있습니다." : l.grade === "pass" ? "1차 기준상 제외 사유가 없습니다." : ""}</p>
+          ${zonesHtml(l) || `<span class="sub">${esc(l.label || "-")}</span>`}
         </div>
       </div>
       <div class="panel">

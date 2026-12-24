@@ -8,7 +8,7 @@
   /public_html/_app_<무작위>/  파이썬 코드, 설정, 기록, 캐시, 비밀값(.env.php, web_secrets.php), 화면 파일, 화면 데이터
                       (FTP 최상위에는 쓰기 권한이 없고 이 호스팅은 .htaccess도 무시한다 → 폴더 이름을 추측할 수 없게 해서 막는다.
                        폴더 이름은 API_key.env의 APP_DIR_KEY, 서버에서는 app_path.php가 알려준다)
-  /public_html/       index.php·research.php(비밀번호 확인 후 화면), data.php, research_api.php, settings.php, trigger.php, style.css
+  /public_html/       index.php·research.php(비밀번호 확인 후 화면), data.php, research_api.php, settings.php, trigger.php, style.css, solar.js
 
 페이지 비밀번호: API_key.env의 PAGE_PW_MAIN(대시보드 등), PAGE_PW_RESEARCH(주소 조사). 바꾼 뒤 다시 배포하면 적용.
 필요: ftp.env (FTP_HOST/USER/PASS), API_key.env (키). TRIGGER_TOKEN·SETTINGS_PASSWORD 등이 없으면 만들어 API_key.env에 추가.
@@ -139,7 +139,8 @@ def main():
 
     put(open(os.path.join(BASE, "sgg_map.json"), "rb").read(), APP + "/sgg_map.json")  # 시군 지도 (ordin/build_map.py)
     put(f"<?php return __DIR__ . '/{app_name}';\n".encode("utf-8"), "/public_html/app_path.php")
-    put(open(os.path.join(BASE, "docs", "style.css"), "rb").read(), "/public_html/style.css")
+    for name in ("style.css", "solar.js"):  # 화면 공통 모양·표시 함수 (비밀값 없음)
+        put(open(os.path.join(BASE, "docs", name), "rb").read(), f"/public_html/{name}")
     for name in ("trigger.php", "settings.php", "index.php", "research.php", "research_api.php", "data.php",
                  "favorites.php", "fav_api.php", "map.php",
                  "search.php"):
