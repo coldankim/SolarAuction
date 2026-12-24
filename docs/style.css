@@ -192,6 +192,22 @@
   .zones { font-size: 12px; color: var(--muted); }
   .zones b { color: var(--warn); font-weight: 600; }
   .zones b.ex { color: var(--bad); }
+  /* 가능·조건부·불가: 색만이 아니라 기호와 글자로 구분 (solar.js) */
+  .vline { border-radius: 8px; padding: 7px 10px; font-size: 13px; color: var(--text-2); background: var(--line-2); overflow-wrap: anywhere; }
+  .vline { border-left: 5px solid var(--muted); }
+  .vline b { font-size: 14.5px; margin-right: 4px; }
+  .vline.good { background: var(--good-bg); border-color: var(--good); } .vline.good b { color: var(--good); }
+  .vline.warn { background: var(--warn-bg); border-color: var(--warn); } .vline.warn b { color: var(--warn); }
+  .vline.bad { background: var(--bad-bg); border-color: var(--bad); } .vline.bad b { color: var(--bad); }
+  .zones { color: var(--text-2); line-height: 1.65; }
+  .zones b.lb { color: var(--text); font-weight: 800; }
+  .zones b.imp { color: var(--text); font-weight: 700; }
+  .zones .zl { margin-top: 2px; }
+  .zones .rs { font-weight: 600; }
+  .bx { display: inline-block; font-size: 11.5px; font-weight: 700; line-height: 1.5; padding: 0 7px; border-radius: 5px; border: 1px solid currentColor; color: var(--text-2); white-space: nowrap; }
+  .bx.good, .zn.good { color: var(--good); } .bx.warn, .zn.warn { color: var(--warn); } .bx.bad, .zn.bad { color: var(--bad); }
+  .bx.good { background: var(--good-bg); } .bx.warn { background: var(--warn-bg); } .bx.bad { background: var(--bad-bg); }
+  .bx.kind { color: #fff; border-color: transparent; background: var(--sky); } .bx.k-f { background: var(--bad); } .bx.k-r { background: var(--sun); }
   .note { font-size: 12px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; }
   .mng { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-top: 2px; }
   .mng button { font-size: 11.5px; border: 1px solid var(--line); background: none; color: var(--sky); border-radius: 6px; padding: 0 7px; cursor: pointer; }
@@ -259,7 +275,7 @@
   .nav-n:empty { display: none; }
   body.fav-mode #dash, body.fav-mode #settings, body.fav-mode #runsSec { display: none; }
   body.fav-mode .filters label { display: none; }
-  .zones b.chg { color: var(--leaf); font-weight: 600; }
+  .zones b.chg { color: var(--good); font-weight: 600; }
 
   /* ── 메뉴: 잠그기는 사이드바 맨 아래, 대시보드 안 바로가기는 들여쓰기 ── */
   .side { display: flex; flex-direction: column; }

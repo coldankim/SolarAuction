@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1224b">
+<script src="solar.js?v=1224b"></script>
 <style>
   .sf { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
   .sf .field { min-width: 0; }
@@ -132,6 +133,7 @@
             <div class="field">
               <label class="t">면적 (㎡, 토지 또는 건물)</label>
               <div class="rng"><input type="number" id="fArMin" min="0" step="10" placeholder="부터"><span>~</span><input type="number" id="fArMax" min="0" step="10" placeholder="까지"></div>
+              <div class="sub" id="arPy"></div>
             </div>
             <div class="field">
               <label class="t" for="fNew">새로 나온 물건</label>
@@ -175,7 +177,6 @@ const won = n => n == null ? null : n.toLocaleString("ko-KR") + "원";
 const eok = n => n == null ? "-" : n >= 1e8 ? (n / 1e8).toFixed(n >= 1e10 ? 0 : 2).replace(/\.?0+$/, "") + "억" : Math.round(n / 1e4).toLocaleString("ko-KR") + "만";
 const dt = s => s && s.length >= 12 ? `${s.slice(2,4)}.${s.slice(4,6)}.${s.slice(6,8)} ${s.slice(8,10)}:${s.slice(10,12)}` : (s || "-");
 const num = n => (n ?? 0).toLocaleString("ko-KR");
-const py = m2 => m2 ? ` (${Math.round(m2 / 3.3058).toLocaleString("ko-KR")}평)` : "";
 const GROUPS = ["토지", "주거", "상가·업무", "공장·산업", "기타"];
 const PAGE = 60;
 
@@ -319,7 +320,7 @@ function card(r) {
   const rt = r.low && r.apsl ? Math.round(r.low / r.apsl * 100) + "%" : "";
   const today = ymd(new Date());
   const isNew = r.seen && r.seen >= ymd(new Date(Date.now() - 2 * 864e5));
-  const area = court ? (r.area || "") : [r.land ? `토지 ${num(r.land)}㎡${py(r.land)}` : "", r.bld ? `건물 ${num(r.bld)}㎡${py(r.bld)}` : ""].filter(Boolean).join(" · ");
+  const area = court && r.area ? areaAddPy(r.area) : [r.land ? `토지 ${areaText(r.land)}` : "", r.bld ? `건물 ${areaText(r.bld)}` : ""].filter(Boolean).join(" · ");
   const courtName = court ? (r.org || "").split(" ")[0] : "";
   return `<article class="card${isNew ? " new" : ""}">
     <div class="tags">
@@ -340,7 +341,7 @@ function card(r) {
     <div class="sub">${court ? `매각기일 ${esc(dt(r.bgn))}` : `입찰 ${esc(dt(r.bgn))} ~ ${esc(dt(r.end))}`}</div>
     ${area ? `<div class="kv">${esc(area)}</div>` : ""}
     <div class="sub">${esc(r.org || "")}</div>
-    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ""}
+    ${r.note ? `<div class="note">${esc(areaAddPy(r.note))}</div>` : ""}
     <div class="mng">${court ? "사건번호" : "관리번호"} ${esc(r.mng)} <button type="button" data-copy="${esc(r.mng)}">복사</button></div>
   </article>`;
 }
@@ -353,6 +354,7 @@ function renderList() {
 
 let busy = 0;
 async function apply(resetPage = true) {
+  $("arPy").textContent = $("fArMin").value || $("fArMax").value ? `${$("fArMin").value ? pyeong(+$("fArMin").value) + "평" : ""} ~ ${$("fArMax").value ? pyeong(+$("fArMax").value) + "평" : ""}` : "";
   const f = readUI();
   saveState(f);
   fillSgg(f);

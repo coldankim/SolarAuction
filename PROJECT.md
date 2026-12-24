@@ -101,7 +101,7 @@
 | `settings.php`, `trigger.php` | 설정 저장 / 옛 서버 실행 트리거(지금은 exec 막혀 503) |
 
 ### 화면 (`docs/`)
-`index.html`(대시보드), `research.html`, `map.html`(Leaflet 1.9.4 + OSM/Esri 위성), `style.css`. 배포 시 앱 폴더의 `view_*.html`로 올라가고 PHP가 로그인 뒤 내보낸다.
+`index.html`(대시보드), `research.html`, `map.html`(Leaflet 1.9.4 + OSM/Esri 위성), `style.css`, `solar.js`(공통 표시: 평·㎡, 용도지역·이격·조례 줄, 물건 구분(토지·임야·지붕형), 종합 판정. **용도지역 목록은 `landuse.py`·`solar_lib.php`와 같이 고칠 것**). `style.css`·`solar.js`를 고치면 화면들의 `?v=` 숫자도 올린다. 배포 시 앱 폴더의 `view_*.html`로 올라가고 PHP가 로그인 뒤 내보낸다.
 
 ### 조례 (`ordin/`)
 | 파일 | 역할 |
@@ -121,6 +121,7 @@
 - 건물이 너무 많은 리(8,000동↑)는 "건물이 너무 많아 계산 안 함"으로 흐리게 표시.
 - 가능 범위는 이격만 본 것. 계통·용도는 "자세히 판정"에서 확인.
 - 서버 캐시: 앱 폴더 `pcache/<종류>/md5.php`.
+- 한전 중단 중 계통 값: 주소 검색·지도(PHP)는 PC가 올린 `kepco_cache.json`도 읽는다 (`sl_kepco_old`): 지번 → 리 → 같은 리 다른 번지 → 읍면동 → 같은 읍면동 다른 마을. 받은 날짜를 화면에 표시하고, 근처 값이거나 90일이 지난 값은 "조건부"까지만 판정한다. 값은 400일 보관(`KEEP_TTL`), 알림 판정에는 90일까지만 쓴다.
 
 ## 5. 운영 방법
 

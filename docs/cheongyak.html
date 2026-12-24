@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1224b">
+<script src="solar.js?v=1224b"></script>
 <style>
   .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kpi { cursor: pointer; }
@@ -332,7 +333,7 @@ function detail(it) {
   const tbl = (head, rows) => `<div class="tbl-wrap"><table class="mini-tbl"><tr>${head.map(h => `<th${h[1] ? ' class="n"' : ""}>${h[0]}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
   let h = '<div class="dt-grid">';
   if (m.length) h += `<div><h4>주택형별 공급</h4>${tbl([["주택형"], ["공급면적", 1], ["세대", 1], ["특공", 1], ["최고 분양가", 1]],
-    m.map(r => `<tr><td>${esc(r.ty)}</td><td class="n">${esc(r.ar)}</td><td class="n">${r.n ?? ""}</td><td class="n">${r.sp ?? ""}</td><td class="n">${r.price ? won(r.price) : ""}</td></tr>`))}</div>`;
+    m.map(r => `<tr><td>${esc(r.ty)}</td><td class="n">${esc(areaText(r.ar) || r.ar)}</td><td class="n">${r.n ?? ""}</td><td class="n">${r.sp ?? ""}</td><td class="n">${r.price ? won(r.price) : ""}</td></tr>`))}</div>`;
   if (c.length) h += `<div><h4>청약 경쟁률</h4>${tbl([["주택형"], ["순위"], ["지역"], ["공급", 1], ["접수", 1], ["경쟁률", 1]],
     c.map(r => `<tr><td>${esc(r.ty)}</td><td>${esc(r.rank)}</td><td>${esc(r.reside)}</td><td class="n">${r.n ?? ""}</td><td class="n">${r.req != null ? num(r.req) : ""}</td><td class="n">${esc(r.rate)}</td></tr>`))}</div>`;
   if (s.length) h += `<div><h4>당첨 가점</h4>${tbl([["주택형"], ["지역"], ["최저", 1], ["최고", 1], ["평균", 1]],

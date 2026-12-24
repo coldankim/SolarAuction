@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1224b">
+<script src="solar.js?v=1224b"></script>
 <style>
   .search { display: flex; gap: 8px; flex-wrap: wrap; }
   .search input { flex: 1 1 320px; min-width: 0; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
@@ -28,7 +29,8 @@
   .verdict h2 { margin: 0; font-size: 20px; letter-spacing: -.3px; color: var(--vc); }
   .verdict .addr { font-weight: 700; font-size: 15px; }
   .verdict .why { color: var(--text-2); font-size: 13px; margin-top: 3px; }
-  .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kpis.four { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .old-note { background: var(--line-2); color: var(--text-2); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; margin-bottom: 10px; }
   .detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   .kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; font-size: 13.5px; }
   .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
@@ -39,7 +41,6 @@
   .thr { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-2); border-radius: 1px; }
   .thr-legend { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .thr-legend i { display: inline-block; width: 2px; height: 12px; background: var(--text-2); margin-right: 5px; vertical-align: -2px; }
-  .ztags { display: flex; gap: 6px; flex-wrap: wrap; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; }
   .links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
              text-decoration: none; color: var(--text-2); background: var(--card); font-size: 13px; }
@@ -55,7 +56,7 @@
   .empty-hint b { color: var(--text-2); }
   .recent { margin-top: 10px; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .recent button { font-size: 12px; border: 0; background: var(--line-2); color: var(--text-2); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
-  @media (max-width: 1180px) { .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detail { grid-template-columns: 1fr; } }
+  @media (max-width: 1180px) { .kpis.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis.four .kpi:first-child { grid-column: 1 / -1; } .kpis.four .kpi:last-child { grid-column: auto; } .detail { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .line-row { grid-template-columns: 96px minmax(0, 1fr) 70px; } .kv { grid-template-columns: 86px minmax(0, 1fr); } }
 </style>
 </head>
@@ -140,6 +141,7 @@ const IC = {
   bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   map: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  area: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 15v5h-5M4 4l16 16"/></svg>',
   land: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 20V10l7-5 7 5v10"/></svg>',
   zone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>',
@@ -149,6 +151,8 @@ function kpi(icon, color, soft, value, label, sub) {
   return `<div class="kpi" style="--c:var(${color});--cs:var(${soft})"><div class="ic">${IC[icon]}</div>
     <div class="v" style="font-size:20px">${value}</div><div class="l">${label}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
 }
+
+const oldDay = g => g.old ? `${+g.old.slice(0, 4)}년 ${+g.old.slice(5, 7)}월 ${+g.old.slice(8, 10)}일` : "";
 
 function render(d) {
   const v = d.verdict || {}, g = d.grid || {}, l = d.landuse || {}, s = d.setback || {}, p = d.parcel || {}, o = s.ord || {};
@@ -166,8 +170,9 @@ function render(d) {
     </div>
     ${(d.cands || []).length > 1 ? `<div class="sub">비슷한 주소 후보: <span class="cands">${d.cands.map(c => `<button type="button" data-pnu="${esc(c.pnu)}" class="${c.pnu === p.pnu ? "on" : ""}">${esc(c.addr)}</button>`).join("")}</span></div>` : ""}
     <div class="kpis four" style="margin-top:14px">
-      ${kpi("land", "--sky", "--sky-soft", esc(p.jimok || "-"), "지목", p.jiga ? `공시지가 ${num(+p.jiga)}원/㎡ (${esc(p.jigaYear || "")})` : "")}
-      ${kpi("bolt", gridTone[0], gridTone[1], g.best != null ? `${num(g.best)}<small>kW</small>` : esc(g.label || "-"), "계통 여유 (최대)", esc(g.label || "") + (g.levelName ? ` · ${esc(g.levelName)}` : ""))}
+      ${kpi("area", "--sky", "--sky-soft", p.area ? `${pyeong(p.area)}<small>평</small>` : "-", "면적", p.area ? `<b>${num(Math.round(p.area))}㎡</b> · 지적도 경계로 잰 값` : "")}
+      ${kpi("land", "--sky", "--sky-soft", esc(p.jimok || "-"), "지목", p.jiga ? `공시지가 ${num(+p.jiga)}원/㎡ · ${num(Math.round(p.jiga * 400 / 121))}원/평 (${esc(p.jigaYear || "")})` : "")}
+      ${kpi("bolt", gridTone[0], gridTone[1], g.best != null ? `${num(g.best)}<small>kW</small>` : esc(g.label || "-"), "계통 여유 (최대)", esc(g.label || "") + (g.levelName ? ` · ${esc(g.levelName)}` : "") + (g.old ? ` · <b>${esc(oldDay(g))} 값</b>` : ""))}
       ${kpi("zone", l.grade === "exclude" ? "--sun" : "--leaf", l.grade === "exclude" ? "--sun-soft" : "--leaf-soft", esc(l.label || "-"), "용도지역 1차", esc((l.reasons || l.favorable || []).slice(0, 2).join(", ")))}
       ${kpi("home", s.grade === "violate" ? "--sun" : "--leaf", s.grade === "violate" ? "--sun-soft" : "--leaf-soft", esc(s.label || "-"), "주거지 이격", esc(s.why || s.basis || ""))}
     </div>
@@ -175,19 +180,19 @@ function render(d) {
       <div class="panel">
         <div class="panel-h"><h2>한전 계통 여유</h2><span class="hint">선로별 연결 가능 용량 = 변전소·변압기·배전선로 여유 중 최솟값</span></div>
         <div class="panel-b">
+          ${g.old ? `<div class="old-note">지금은 한전에서 새 값을 받을 수 없어 <b>${esc(oldDay(g))}</b>에 받아 둔 값을 보여 줍니다.${g.near ? ` 이 번지의 값이 없어 <b>${esc(g.levelName)}</b>의 값으로 대신했으니 참고만 하세요.` : ""} 그 뒤 여유가 줄었을 수 있습니다.</div>` : ""}
           ${lines.length ? lines.map(x => `<div class="line-row"><span class="k" title="${esc(x.subst)} 변전소 · ${esc(x.dl)} 선로">${esc(x.subst)} · ${esc(x.dl)}</span>
             <div class="track"><div class="seg" style="width:${Math.max(1, x.avail / lmax * 100).toFixed(1)}%;background:var(--sky)" data-tip="변전소 ${num(x.vol[0])} · 변압기 ${num(x.vol[1])} · 선로 ${num(x.vol[2])} kW"></div>
               <span class="thr" style="left:${Math.min(100, (d.minKw || 100) / lmax * 100).toFixed(1)}%"></span></div>
             <span class="val">${num(x.avail)}<small style="color:var(--muted);font-weight:400"> kW</small></span></div>`).join("")
-            : `<div class="sub">${esc(g.label || "계통 정보 없음")} — 한전 데이터에 이 지역 선로 정보가 없습니다.</div>`}
+            : `<div class="sub">${esc(g.label || "계통 정보 없음")} — ${g.grade === "error" ? "지금 한전에서 받을 수 없고, 이 읍면동은 예전에 받아 둔 값도 없습니다." : "한전 데이터에 이 지역 선로 정보가 없습니다."}</div>`}
           <div class="thr-legend"><span><i></i>알림 기준 ${num(d.minKw || 100)}kW</span>${g.lines > 1 ? `<span>선로 ${g.lines}개 중 ${g.okLines}개 기준 통과</span>` : ""}</div>
         </div>
       </div>
       <div class="panel">
         <div class="panel-h"><h2>용도지역 · 지구</h2><span class="hint">브이월드 토지이용계획</span></div>
         <div class="panel-b">
-          <div class="ztags">${(l.zones || []).map(z => `<span class="tag ${(l.reasons || []).includes(z) ? tagCls(l.grade) : ((l.favorable || []).includes(z) ? "pass" : "")}">${esc(z)}</span>`).join("") || `<span class="sub">${esc(l.label || "-")}</span>`}</div>
-          <p class="sub" style="margin:10px 0 0">${l.grade === "exclude" ? "태양광 개발이 사실상 어려운 지역이 포함되어 있습니다." : l.grade === "cond" ? "허가·협의·면적 제한 등 확인이 필요한 지역이 포함되어 있습니다." : l.grade === "pass" ? "1차 기준상 제외 사유가 없습니다." : ""}</p>
+          ${zonesHtml(l, true) || `<span class="sub">${esc(l.label || "-")}</span>`}
         </div>
       </div>
       <div class="panel">
@@ -197,7 +202,7 @@ function render(d) {
             <dt>판정</dt><dd><span class="tag ${s.grade === "violate" ? "sb-violate" : s.grade === "ok" ? "sb-ok" : ""}">${esc(s.label || "-")}</span> ${esc(s.why || "")}</dd>
             <dt>가장 가까운 주택</dt><dd>${s.nearestHouse != null ? `${num(s.nearestHouse)}m` : "-"}</dd>
             <dt>적용 기준</dt><dd>${esc(s.basis || "-")}</dd>
-            <dt>조례 기타 기준</dt><dd>${esc(o.others || o.status || "-")}${/도로/.test(o.others || "") ? " <i>(도로 이격은 9.18 시행령으로 적용 안 됨)</i>" : ""}</dd>
+            <dt>조례 기타 기준</dt><dd>${(q => esc(q.main.join(" · ") || (q.road.length ? "" : o.status || "-")) + (q.road.length ? ` <i>${esc(q.road.join(" · "))} (9.18 시행령으로 적용 안 됨)</i>` : ""))(ordParts(o.others, p.jimok === "임야"))}</dd>
             ${o.change && o.change.length ? `<dt>9.18 시행령으로 바뀐 점</dt><dd>${esc(o.change.join(" · "))}${o.amendedAfterDecree ? ` <i>(9.18 이후 개정된 조례라 이전 기준은 직전 조례와 다를 수 있음)</i>` : ""}</dd>` : ""}
             ${o.note ? `<dt>비고</dt><dd>${esc(o.note)}</dd>` : ""}
             ${o.url ? `<dt>원문</dt><dd><a href="${esc(o.url)}" target="_blank" rel="noopener">국가법령정보센터 ↗</a></dd>` : ""}
@@ -210,6 +215,7 @@ function render(d) {
           <dl class="kv" style="margin-bottom:12px">
             <dt>지번 주소</dt><dd>${esc(d.addr)}</dd>
             ${d.road ? `<dt>도로명</dt><dd>${esc(d.road)}</dd>` : ""}
+            ${p.area ? `<dt>면적</dt><dd>${pyeong(p.area)}평 (${num(Math.round(p.area))}㎡) <i>지적도 경계로 잰 값이라 토지대장과 조금 다를 수 있음</i></dd>` : ""}
             <dt>PNU</dt><dd>${esc(p.pnu || "-")}</dd>
           </dl>
           <div class="links">
