@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="style.css?v=1224">
-<script src="solar.js?v=1224"></script>
+<link rel="stylesheet" href="style.css?v=1224b">
+<script src="solar.js?v=1224b"></script>
 <style>
   /* 지도 색: 바뀐 정도(범주) / 거리(한 가지 색의 진하기) */
   :root { --m-big: #11834a; --m-road: #1f9e93; --m-small: #93c95b; --m-same: #6f86a8; --m-none: #c3c9d2; --m-unk: #ffffff; }
@@ -233,7 +233,7 @@ function pcatOf(it) {
 let PTS, PON = new Set(PCATS.filter(c => c.on).map(c => c.id)), PITEMS = [];
 function itemPopup(it) {
   const sol = it.solar || {}, sb = sol.setback || {}, ch = sb.change || {};
-  return `<div class="it-pop"><b>${esc(it.name)}</b><br>${esc(it.usage || "")} · 최저 ${num(+it.lowest)}원${+it.land ? `<br>토지 ${areaText(it.land)}` : ""}${+it.bld ? `<br>건물 ${areaText(it.bld)}` : ""}
+  return `<div class="it-pop">${kindHtml(it)}<b>${esc(it.name)}</b><br>${esc(it.usage || "")} · 최저 ${num(+it.lowest)}원${+it.land ? `<br>토지 ${areaText(it.land)}` : ""}${+it.bld ? `<br>건물 ${areaText(it.bld)}` : ""}
     ${verdictHtml(it)}
     ${sol.label ? `<br>계통: ${esc(sol.label)}` : ""}${(sol.landuse || {}).label ? ` · 용도: ${esc(sol.landuse.label)}` : ""}
     ${sb.label ? `<br>지금: ${esc(sb.label)}${sb.why ? ` (${esc(sb.why)})` : ""}` : ""}
@@ -662,7 +662,7 @@ function parcelPanel(d) {
       <dt>지목</dt><dd>${esc(p.jimok || "-")}${p.jiga ? ` · 공시지가 ${num(+p.jiga)}원/㎡ · ${num(Math.round(p.jiga * 400 / 121))}원/평 (${esc(p.jigaYear || "")})` : ""}</dd>
       <dt>계통</dt><dd><b style="color:${tagG(g.grade)}">${esc(g.label || "-")}</b>${g.best != null ? ` · 최대 ${num(g.best)}kW` : ""}${g.levelName ? ` · ${esc(g.levelName)}` : ""}${g.subst ? ` · ${esc(g.subst)} 변전소` : ""}${g.old ? ` · ${esc(g.old)}에 받은 값` : ""}</dd>
       ${p.area ? `<dt>면적</dt><dd>${num(Math.round(p.area * 121 / 400))}평 (${num(Math.round(p.area))}㎡)</dd>` : ""}
-      <dt>용도</dt><dd><b style="color:${tagG(l.grade)}">${esc(l.label || "-")}</b>${zonesHtml(l)}</dd>
+      <dt>용도</dt><dd>${zonesHtml(l, true) || esc(l.label || "-")}</dd>
       <dt>이격(지금)</dt><dd><b style="color:${tagG(s.grade)}">${esc(s.label || "-")}</b>${s.why ? ` · ${esc(s.why)}` : ""}</dd>
       ${s.before ? `<dt>9.18 이전</dt><dd>${ch.label ? `<b style="color:${ch.code === "new" ? "var(--good)" : ch.code === "still" ? "var(--bad)" : "var(--text-2)"}">${esc(ch.label)}</b> · ` : ""}주거 ${esc(b.why || "-")}${(b.roads || []).map(r => ` · ${esc(r.kind)} ${r.d != null ? r.d + "m" : "측정 못 함"}${r.m ? ` (기준 ${r.m}m)` : ""}`).join("")}</dd>` : ""}
       <dt>조례</dt><dd>${esc(o.key || "-")}${o.change && o.change.length ? ` · ${esc(o.change.join(", "))}` : ""}${o.url ? ` <a href="${esc(o.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}</dd>

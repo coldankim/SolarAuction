@@ -101,7 +101,7 @@
 | `settings.php`, `trigger.php` | 설정 저장 / 옛 서버 실행 트리거(지금은 exec 막혀 503) |
 
 ### 화면 (`docs/`)
-`index.html`(대시보드), `research.html`, `map.html`(Leaflet 1.9.4 + OSM/Esri 위성), `style.css`, `solar.js`(공통 표시: 평·㎡, 용도지역 ✕/△/○ 구분, 물건 종합 판정. **용도지역 목록은 `landuse.py`·`solar_lib.php`와 같이 고칠 것**). `style.css`·`solar.js`를 고치면 화면들의 `?v=` 숫자도 올린다. 배포 시 앱 폴더의 `view_*.html`로 올라가고 PHP가 로그인 뒤 내보낸다.
+`index.html`(대시보드), `research.html`, `map.html`(Leaflet 1.9.4 + OSM/Esri 위성), `style.css`, `solar.js`(공통 표시: 평·㎡, 용도지역·이격·조례 줄, 물건 구분(토지·임야·지붕형), 종합 판정. **용도지역 목록은 `landuse.py`·`solar_lib.php`와 같이 고칠 것**). `style.css`·`solar.js`를 고치면 화면들의 `?v=` 숫자도 올린다. 배포 시 앱 폴더의 `view_*.html`로 올라가고 PHP가 로그인 뒤 내보낸다.
 
 ### 조례 (`ordin/`)
 | 파일 | 역할 |

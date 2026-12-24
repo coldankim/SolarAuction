@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=1224">
-<script src="solar.js?v=1224"></script>
+<link rel="stylesheet" href="style.css?v=1224b">
+<script src="solar.js?v=1224b"></script>
 </head>
 <body>
 <div class="app">
@@ -341,18 +341,18 @@ function render() {
         ${it.gone ? `<span class="tag exclude" title="최근 조회 결과에 없습니다. 입찰이 끝났거나 취소됐을 수 있습니다.">목록에서 사라짐</span>` : ""}
         <span class="tag src ${it.source === "court" ? "court" : ""}">${it.source === "court" ? "법원경매" : "온비드"}</span>
         ${isNew ? `<span class="tag new">알림 ${esc((it.notifiedAt || it.firstSeen).slice(5))}</span>` : ""}
-        ${sol ? `<span class="tag sun">${esc(sol.type)}</span><span class="tag ${esc(sol.grade)}">${esc(sol.label)}</span>` : ""}
+        ${sol ? `<span class="tag ${esc(sol.grade)}">${esc(sol.label)}</span>` : ""}
         ${sol && sol.levelName ? `<span class="tag">${esc(sol.levelName)}</span>` : ""}
         ${lu && lu.label ? `<span class="tag ${esc(lu.grade)}">용도 ${esc(lu.label)}</span>` : ""}
         ${sb && sb.label ? `<span class="tag sb-${esc(sb.grade)}">${esc(sb.label)}</span>` : ""}
         ${sb && sb.change && sb.change.code === "new" ? `<span class="tag sb-new" title="${esc(sb.change.why || "")}">9.18로 새로 가능${sb.change.uncertain ? "?" : ""}</span>` : ""}
-        ${it.forest ? `<span class="tag sb-violate" title="산지일시사용허가 대상: 최대 20년 사용 후 원상복구, 지목변경 불가, 평균경사도 15도 이하, REC 가중치 0.5. 알림에서 제외됩니다.">임야(산지 규제)</span>` : `<span class="tag">${esc(it.usage || "-")}</span>`}
+        ${it.forest ? `<span class="tag sb-violate" title="산지일시사용허가 대상: 최대 20년 사용 후 원상복구, 지목변경 불가, 평균경사도 15도 이하, REC 가중치 0.5. 알림에서 제외됩니다.">임야(산지 규제)</span>` : ""}
         ${it.prpt ? `<span class="tag">${esc(it.prpt)}</span>` : ""}
         ${it.usbd ? `<span class="tag">유찰 ${esc(it.usbd)}회</span>` : ""}
         ${it.share ? `<span class="tag">지분</span>` : ""}
         ${it.status ? `<span class="tag">${esc(it.status)}</span>` : ""}
       </div>
-      ${it.link ? `<a class="name" href="${esc(it.link)}" target="_blank" rel="noopener" data-court="${it.source === "court" ? esc(it.mngNo) : ""}" data-court-name="${esc(it.court || "")}">${esc(it.name)}<span class="ext">${it.source === "court" ? "사건검색 ↗" : "온비드 ↗"}</span></a>` : `<div class="name">${esc(it.name)}</div>`}
+      ${it.link ? `<a class="name" href="${esc(it.link)}" target="_blank" rel="noopener" data-court="${it.source === "court" ? esc(it.mngNo) : ""}" data-court-name="${esc(it.court || "")}">${kindHtml(it)}${esc(it.name)}<span class="ext">${it.source === "court" ? "사건검색 ↗" : "온비드 ↗"}</span></a>` : `<div class="name">${kindHtml(it)}${esc(it.name)}</div>`}
       <div class="price">
         <span class="low">${esc(won(it.lowest) || it.lowestText || "-")}</span>
         <span class="sub">감정 ${esc(eok(it.apsl))}</span>
@@ -364,9 +364,8 @@ function render() {
       ${sol && sol.best != null ? `<div class="solar">계통 여유 최대 <b>${sol.best.toLocaleString("ko-KR")}kW</b>
         · 변전소 ${esc(sol.subst)} · DL ${esc(sol.dl)}${sol.lines > 1 ? ` · 선로 ${sol.lines}개 중 ${sol.okLines}개 통과` : ""}</div>` : ""}
       ${zonesHtml(lu)}
-      ${sb && (sb.why || sb.basis) ? `<div class="zones">이격(주거지): ${esc(sb.why || "")}${sb.nearestHouse != null ? ` · 가장 가까운 주택 ${sb.nearestHouse}m` : ""}${sb.basis ? ` · ${esc(sb.basis)}` : ""}</div>` : ""}
-      ${sb && sb.before ? `<div class="zones">9.18 이전 기준: ${sb.change && sb.change.code === "new" ? `<b class="chg">${esc(sb.change.label)}</b> · ` : ""}주거 ${esc(sb.before.why || "-")}${(sb.before.roads || []).map(r => ` · ${esc(r.kind)} ${r.d != null ? `${r.d}m` : "측정 못 함"}${r.m ? ` (기준 ${r.m}m${r.grade === "violate" ? " 미달" : ""})` : ""}`).join("")}${sb.change && sb.change.uncertain ? " <i>(9.18 이후 조례가 개정돼 이전 기준이 다를 수 있음)</i>" : ""}</div>` : ""}
-      ${sb && sb.ord && (sb.ord.others || sb.ord.url) ? `<div class="zones">조례(${esc(sb.ord.key)}${sb.ord.enforce ? ` · ${esc(sb.ord.enforce)} 시행` : ""}): ${esc(sb.ord.others || sb.ord.status)}${/도로/.test(sb.ord.others || "") ? " <i>(도로 이격은 9.18 시행령으로 적용 안 됨)</i>" : ""}${sb.ord.note ? ` · ${esc(sb.ord.note)}` : ""}${sb.ord.change && sb.ord.change.length ? ` · <b class="chg">9.18 완화: ${esc(sb.ord.change.join(", "))}</b>` : ""}${sb.ord.url ? ` <a href="${esc(sb.ord.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}</div>` : ""}
+      ${setbackHtml(sb)}
+      ${sb ? ordHtml(sb.ord, it.forest || it.usage === "임야") : ""}
       <div class="sub">${esc(it.org || "")}</div>
       ${it.note ? `<div class="note">${esc(areaAddPy(it.note))}</div>` : ""}
       <div class="mng">${it.source === "court" ? "사건번호" : "관리번호"} ${esc(it.mngNo)} <button type="button" data-copy="${esc(it.mngNo)}">복사</button></div>
