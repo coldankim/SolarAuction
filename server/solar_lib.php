@@ -217,13 +217,9 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
     $key = implode('|', array($metro, $city, $emd, $li, $jibun));
     $hit = sl_cache_get('kepco', $key, 20 * 3600);
     if ($hit !== null) return $hit;
-    // 한전이 응답하지 않으면(접속 차단·중단) 10분 동안은 바로 넘어간다. 예전에 받아 둔 값이 있으면 그것을 쓴다
-    $old = sl_cache_get('kepco', $key, 90 * 86400);
+    // 한전이 응답하지 않으면(접속 차단·중단) 10분 동안은 바로 넘어간다. 예전 값은 sl_kepco_lookup 이 찾아 쓴다
     $down = sl_cache_get('kepco_down', 'x', 600);
-    if ($down !== null) {
-        if ($old !== null) return $old;
-        throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단, ' . $down . '부터)');
-    }
+    if ($down !== null) throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단, ' . $down . '부터)');
     static $last = 0;
     $gap = 1.0 - (microtime(true) - $last);  // 한전은 연속 호출이 빠르면 끊는다
     if ($gap > 0) usleep(intval($gap * 1e6));
@@ -236,8 +232,11 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
         list($code, $body) = sl_http(SL_KEPCO, $p, '*/*', array(0, 3));
     } catch (SolarErr $ex) {
         sl_cache_put('kepco_down', 'x', date('m/d H:i'));
-        if ($old !== null) return $old;
         throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단 추정)');
+    }
+    if ($code >= 300 && $code < 400) {  // 점검 안내 화면(503.html)으로 넘김
+        sl_cache_put('kepco_down', 'x', date('m/d H:i'));
+        throw new SolarErr('한전 서버 접속 안 됨 (한전 측 중단, 점검 안내 화면)');
     }
     if ($code == 404) { $rows = array(); }
     elseif ($code != 200) throw new SolarErr("한전 API 오류 $code");
@@ -250,7 +249,58 @@ function sl_kepco_query($metro, $city, $emd, $li, $jibun) {
     return $rows;
 }
 
-// 지번 → 리 → 읍면동 순서로 넓혀 가며 조회. 반환: [level, rows]
+// PC 수집이 받아 둔 한전 조회 결과(kepco_cache.json, 2시간마다 올라옴)에서 한 읍면동 것만 꺼낸다.
+// 파일이 커서 통째로 해석하지 않고 해당 항목만 잘라 읽는다. 반환: [[리, 지번, 받은 시각, rows]...] (결과 있는 것만)
+function sl_kepco_pc($metro, $city, $emd) {
+    static $s = null;
+    if ($s === null) { $f = sl_app() . '/kepco_cache.json'; $s = is_file($f) ? (string)@file_get_contents($f) : ''; }
+    $out = array(); $pos = 0;
+    $head = "\"$metro|$city|$emd|";
+    while (($a = strpos($s, $head, $pos)) !== false) {
+        $pos = $a + strlen($head);
+        $b = strpos($s, ']', $pos);  // rows 배열의 끝 (줄마다 값만 있는 단순 구조)
+        if ($b === false) break;
+        $d = json_decode('{' . substr($s, $a, $b - $a + 1) . '}}', true);
+        if (!is_array($d)) continue;
+        $pos = $b;
+        $k = explode('|', (string)key($d)); $v = current($d);
+        if (count($k) == 5 && !empty($v['rows']) && isset($v['t'])) $out[] = array($k[3], $k[4], intval($v['t']), $v['rows']);
+    }
+    return $out;
+}
+
+// 한전이 안 될 때 쓸 예전 값. 이 필지·리 것이 없으면 같은 리의 다른 번지 → 읍면동 → 같은 읍면동의 다른 마을까지 넓혀 찾는다.
+// 반환: [level, rows, 받은 시각] 또는 null
+function sl_kepco_old($metro, $cities, $emds, $li, $jibun) {
+    $all = array();  // [리, 지번, 시각, rows]
+    foreach ($cities as $c) foreach ($emds as $e) {
+        foreach (sl_kepco_pc($metro, $c, $e) as $x) $all[] = $x;
+        foreach (array(array($li, $jibun), array($li, null), array(null, null)) as $k) {  // 이 서버가 직접 받아 둔 것
+            $key = implode('|', array($metro, $c, $e, $k[0], $k[1]));
+            $rows = sl_cache_get('kepco', $key, 400 * 86400);
+            if ($rows) $all[] = array((string)$k[0], (string)$k[1], filemtime(sl_app() . '/pcache/kepco/' . md5($key) . '.php'), $rows);
+        }
+    }
+    usort($all, function ($a, $b) { return $b[2] - $a[2]; });  // 최근 것 먼저
+    $li = (string)$li; $jibun = (string)$jibun;
+    $pick = function ($f) use ($all) { return array_values(array_filter($all, $f)); };
+    if ($jibun !== '' && ($m = $pick(function ($x) use ($li, $jibun) { return $x[0] === $li && $x[1] === $jibun; }))) return array('jibun', $m[0][3], $m[0][2]);
+    if ($li !== '' && ($m = $pick(function ($x) use ($li) { return $x[0] === $li && $x[1] === ''; }))) return array('li', $m[0][3], $m[0][2]);
+    if ($li !== '' && ($m = $pick(function ($x) use ($li) { return $x[0] === $li; }))) return sl_kepco_merge('linear', $m);
+    if ($m = $pick(function ($x) { return $x[0] === '' && $x[1] === ''; })) return array('emd', $m[0][3], $m[0][2]);
+    return $all ? sl_kepco_merge('emdnear', $all) : null;
+}
+// 여러 조회 결과의 선로를 합친다 (같은 선로는 최근 값). 시각은 쓴 값 중 가장 오래된 것
+function sl_kepco_merge($level, $list) {
+    $rows = array(); $t = $list[0][2];
+    foreach ($list as $x) foreach ($x[3] as $r) {
+        $k = @$r['substNm'] . '|' . @$r['mtrNo'] . '|' . @$r['dlNm'];
+        if (!isset($rows[$k])) { $rows[$k] = $r; $t = min($t, $x[2]); }
+    }
+    return array($level, array_values($rows), $t);
+}
+
+// 지번 → 리 → 읍면동 순서로 넓혀 가며 조회. 한전이 안 되면 예전 값. 반환: [level, rows, 예전 값이면 받은 시각·아니면 null]
 function sl_kepco_lookup($metro, $city, $emd, $li, $jibun) {
     $cities = array($city);
     if ($city[2] !== '0') $cities[] = substr($city, 0, 2) . '0';  // 구로 나뉜 시는 옛 시 코드도
@@ -260,14 +310,20 @@ function sl_kepco_lookup($metro, $city, $emd, $li, $jibun) {
     if ($jibun) $steps[] = array('jibun', $li, $jibun);
     if ($li) $steps[] = array('li', $li, null);
     $steps[] = array('emd', null, null);
-    foreach ($steps as $s) foreach ($cities as $c) foreach ($emds as $e) {
-        $rows = sl_kepco_query($metro, $c, $e, $s[1], $s[2]);
-        if ($rows) return array($s[0], $rows);
+    try {
+        foreach ($steps as $s) foreach ($cities as $c) foreach ($emds as $e) {
+            $rows = sl_kepco_query($metro, $c, $e, $s[1], $s[2]);
+            if ($rows) return array($s[0], $rows, null);
+        }
+    } catch (SolarErr $ex) {
+        $old = sl_kepco_old($metro, $cities, $emds, $li, $jibun);
+        if ($old) return $old;
+        throw $ex;
     }
-    return array(null, array());
+    return array(null, array(), null);
 }
 
-function sl_kepco_summary($level, $rows, $min, $good) {
+function sl_kepco_summary($level, $rows, $min, $good, $old = null) {
     if (!$rows) return array('grade' => 'none', 'label' => '계통 조회불가');
     $lines = array();
     foreach ($rows as $r) {
@@ -280,8 +336,13 @@ function sl_kepco_summary($level, $rows, $min, $good) {
     if ($best['avail'] >= $good) { $g = 'good'; $l = "계통 {$good}kW+"; }
     elseif ($best['avail'] >= $min) { $g = 'ok'; $l = "계통 {$min}kW+"; }
     else { $g = 'fail'; $l = '계통 부족'; }
-    $names = array('jibun' => '지번', 'li' => '리 단위', 'emd' => '읍면동 단위');
-    return array('grade' => $g, 'label' => $l, 'level' => $level, 'levelName' => isset($names[$level]) ? $names[$level] : '',
+    $names = array('jibun' => '지번', 'li' => '리 단위', 'emd' => '읍면동 단위',
+        'linear' => '같은 리 다른 번지', 'emdnear' => '같은 읍면동 다른 마을');
+    // old: 예전 값을 받은 날 (한국 시간), weak: 근처 값이거나 90일이 지나 판정에는 참고로만 쓴다
+    $near = $level === 'linear' || $level === 'emdnear';
+    return array('old' => $old ? gmdate('Y-m-d', $old + 9 * 3600) : null, 'near' => $near,
+        'weak' => $near || ($old && time() - $old > 90 * 86400),
+        'grade' => $g, 'label' => $l, 'level' => $level, 'levelName' => isset($names[$level]) ? $names[$level] : '',
         'best' => $best['avail'], 'worst' => $worst['avail'], 'lines' => count($lines), 'okLines' => $ok,
         'subst' => $best['subst'], 'dl' => $best['dl'], 'vol' => $best['vol'], 'lineList' => array_slice($lines, 0, 8));
 }
@@ -403,6 +464,18 @@ function sl_rings($g) {
     return array();
 }
 function sl_proj($p, $o) { return array(($p[0] - $o[0]) * $o[2], ($p[1] - $o[1]) * 110540); }
+function sl_area_m2($rings) {
+    $sum = 0;
+    foreach ($rings as $r) {
+        $n = count($r);
+        if ($n < 3) continue;
+        $o = array($r[0][0], $r[0][1], 111320 * cos(deg2rad($r[0][1])));
+        $a = 0;
+        for ($i = 0; $i < $n; $i++) { $p = sl_proj($r[$i], $o); $q = sl_proj($r[($i + 1) % $n], $o); $a += $p[0] * $q[1] - $q[0] * $p[1]; }
+        $sum += abs($a) / 2;
+    }
+    return $sum;
+}
 function sl_seg_dist($p, $a, $b) {
     $dx = $b[0] - $a[0]; $dy = $b[1] - $a[1];
     if ($dx == 0 && $dy == 0) return hypot($p[0] - $a[0], $p[1] - $a[1]);
@@ -601,7 +674,8 @@ function sl_verdict($parts) {
     if ($j === '임야') $bad[] = '지목이 임야 (산지 규제: 20년 뒤 원상복구·지목변경 불가·REC 가중치 0.5)';
     elseif ($j && $j !== '-' && !in_array($j, $GLOBALS['SL_GOOD_JIMOK'])) $bad[] = "지목이 $j";
     $g = @$parts['grid']['grade'];
-    if ($g === 'fail') $bad[] = '계통 여유 부족'; elseif (in_array($g, array('none', 'error', null), true)) $cond[] = '계통 정보 없음';
+    if (!empty($parts['grid']['weak'])) $cond[] = ($g === 'fail' ? '계통 부족 가능성' : '계통 재확인 필요') . ' (' . ($parts['grid']['near'] ? '근처의 ' : '') . '예전 값)';
+    elseif ($g === 'fail') $bad[] = '계통 여유 부족'; elseif (in_array($g, array('none', 'error', null), true)) $cond[] = '계통 정보 없음';
     $l = @$parts['landuse']['grade'];
     if ($l === 'exclude') $bad[] = '용도지역 1차 제외'; elseif (in_array($l, array('cond', 'none', 'error', null), true)) $cond[] = '용도지역 확인 필요';
     $s = @$parts['setback']['grade'];
@@ -636,8 +710,8 @@ function sl_research($q, $pick = null, $pnu = null) {
     $good = intval(isset($e['SOLAR_GOOD_KW']) ? $e['SOLAR_GOOD_KW'] : 300) ?: 300;
 
     try {
-        list($level, $rows) = $emd ? sl_kepco_lookup(substr($pnu, 0, 2), substr($pnu, 2, 3), $emd, $li, $pnu[10] === '1' ? $jibun : null) : array(null, array());
-        $grid = sl_kepco_summary($level, $rows, $min, $good);
+        list($level, $rows, $old) = $emd ? sl_kepco_lookup(substr($pnu, 0, 2), substr($pnu, 2, 3), $emd, $li, $pnu[10] === '1' ? $jibun : null) : array(null, array(), null);
+        $grid = sl_kepco_summary($level, $rows, $min, $good, $old);
     } catch (SolarErr $ex) {
         $grid = array('grade' => 'error', 'label' => strpos($ex->getMessage(), '한전 서버') === 0 ? '한전 접속 안 됨' : '계통 조회 실패', 'error' => $ex->getMessage());
     }
@@ -656,6 +730,7 @@ function sl_research($q, $pick = null, $pnu = null) {
     $sb['ord'] = sl_ord_summary($sido, $sgg);
 
     $pinfo = $parcel; unset($pinfo['rings']);
+    $pinfo['area'] = round(sl_area_m2($parcel['rings']), 1);  // 지적도 경계로 잰 면적(㎡). 공부상 면적과 1~2% 다를 수 있음
     $parts = array('parcel' => $pinfo, 'grid' => $grid, 'landuse' => $land, 'setback' => $sb);
     $cl = array();
     foreach ($cands as $x) if ($x['pnu'] && count($cl) < 6) $cl[] = array('pnu' => $x['pnu'], 'addr' => $x['addr']);
@@ -907,8 +982,8 @@ function sl_zone_grid($cd, $n) {
     $min = intval(isset($e['SOLAR_MIN_KW']) ? $e['SOLAR_MIN_KW'] : 100) ?: 100;
     $good = intval(isset($e['SOLAR_GOOD_KW']) ? $e['SOLAR_GOOD_KW'] : 300) ?: 300;
     try {
-        list($level, $rows) = sl_kepco_lookup(substr($cd, 0, 2), substr($cd, 2, 3), $emd, $li, null);
-        $g = sl_kepco_summary($level, $rows, $min, $good);
+        list($level, $rows, $old) = sl_kepco_lookup(substr($cd, 0, 2), substr($cd, 2, 3), $emd, $li, null);
+        $g = sl_kepco_summary($level, $rows, $min, $good, $old);
     } catch (SolarErr $ex) {
         $g = array('grade' => 'error', 'label' => strpos($ex->getMessage(), '한전 서버') === 0 ? '한전 접속 안 됨 (한전 측 중단)' : '계통 조회 실패');
     }

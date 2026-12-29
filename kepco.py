@@ -19,7 +19,8 @@ CODE_PATH = "openapi/v1/commonCode.do"
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kepco_cache.json")
 CACHE_TTL = 20 * 3600  # 같은 주소는 하루 한 번만 조회
 MIN_INTERVAL = 1.0  # 초. 한전 API 연속 호출 제한 대응
-STALE_TTL = 90 * 86400  # 한전이 응답하지 않을 때 대신 쓸 예전 조회 결과 보관 기간
+STALE_TTL = 90 * 86400  # 한전이 응답하지 않을 때 대신 쓸 예전 조회 결과 인정 기간
+KEEP_TTL = 400 * 86400  # 파일에 남겨 두는 기간. 한전 중단이 길어져도 서버 주소 검색에서 참고 값으로 쓴다 (알림 판정에는 STALE_TTL까지만)
 
 LEVEL_NAME = {"jibun": "지번", "li": "리 단위", "emd": "읍면동 단위"}
 
@@ -64,7 +65,7 @@ class Kepco:
 
     def save(self):
         now = time.time()
-        self.cache = {k: v for k, v in self.cache.items() if now - v["t"] < STALE_TTL}
+        self.cache = {k: v for k, v in self.cache.items() if now - v["t"] < KEEP_TTL}
         tmp = CACHE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.cache, f, ensure_ascii=False)
@@ -85,7 +86,7 @@ class Kepco:
         try:
             rows = self._get(DGEN_PATH, params)
         except KepcoError:
-            if hit:  # 한전이 안 될 때는 예전 결과라도 쓴다
+            if hit and time.time() - hit["t"] < STALE_TTL:  # 한전이 안 될 때는 예전 결과라도 쓴다
                 return hit["rows"]
             raise
         self.cache[key] = {"t": time.time(), "rows": rows}

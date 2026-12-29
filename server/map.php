@@ -56,10 +56,10 @@ if (isset($_GET['cells']) || isset($_GET['at']) || isset($_GET['areas']) || isse
         if (!preg_match('/^(3[3-9]\.\d+),(12[4-9]\.\d+|13[0-2]\.\d+)$/', (string)$_GET['at'], $m)) map_json(array('ok' => false, 'error' => '좌표 오류'), 400);
         $pnu = sl_pnu_at(floatval($m[1]), floatval($m[2]));
         if (!$pnu) map_json(array('ok' => false, 'error' => '이 위치에 필지가 없습니다 (바다·하천 등)'));
-        $hit = sl_cache_get('judge', $pnu, 86400);  // 같은 필지는 하루 동안 결과 재사용
+        $hit = sl_cache_get('judge', 'v2|' . $pnu, 86400);  // 같은 필지는 하루 동안 결과 재사용
         if ($hit) map_json($hit);
         $d = sl_research('', null, $pnu);
-        if (!empty($d['ok'])) sl_cache_put('judge', $pnu, $d);
+        if (!empty($d['ok'])) sl_cache_put('judge', 'v2|' . $pnu, $d);
         map_json($d);
     } catch (Exception $e) {
         map_json(array('ok' => false, 'error' => '조회 오류: ' . $e->getMessage()), 502);

@@ -433,6 +433,20 @@ def source_name(it):
     return "법원경매" if it.get("source") == "court" else "온비드"
 
 
+def area_text(it):
+    """'토지 660㎡(200평) · 건물 85㎡(25.7평)'. 면적을 모르면 빈 글자."""
+    out = []
+    for name, key in (("토지", "landSqms"), ("건물", "bldSqms")):
+        try:
+            m2 = float(str(it.get(key) or 0).replace(",", ""))
+        except ValueError:
+            continue
+        if m2 > 0:
+            py = m2 * 121 / 400
+            out.append(f"{name} {m2:,.0f}㎡({py:,.{1 if py < 100 else 0}f}평)")
+    return " · ".join(out)  # 태양광 대상(토지·건물)만 알리므로 법원 아파트 등의 areaText 는 화면에서만 쓴다
+
+
 def format_item(it, solar=None, title=None):
     title = title or f"{source_name(it)} 신규"
     name = (it.get("onbidCltrNm") or "").strip()
@@ -444,6 +458,8 @@ def format_item(it, solar=None, title=None):
         f"최저 {won(it.get('lowstBidPrcIndctCont'))} / 감정 {won(it.get('apslEvlAmt'))}",
         f"입찰 {dt(it.get('cltrBidBgngDt'))[2:]} ~ {dt(it.get('cltrBidEndDt'))[2:]}",
     ]
+    if area_text(it):
+        lines.insert(2, area_text(it))
     if solar and solar.get("best") is not None:
         lines.append(f"{solar['type']} · {solar['label']} (여유 {solar['best']:,}kW, {solar['levelName']})")
         lu = solar.get("landuse") or {}
@@ -697,7 +713,7 @@ def write_dashboard(env, found, seen, run):
                 "usbd": it.get("usbdNft") or 0,
                 "status": it.get("pbctStatNm"),
                 "org": it.get("orgNm"),
-                "land": it.get("landSqms"), "bld": it.get("bldSqms"),
+                "land": it.get("landSqms"), "bld": it.get("bldSqms"), "area": it.get("areaText") or "",
                 "share": it.get("alcYn") == "Y",
                 "thumb": it.get("thnlImgUrlAdr"),
                 "firstSeen": s.get("at"),

@@ -14,7 +14,7 @@ if ($q === '' || strlen($q) > 300) { http_response_code(400); echo '{"ok":false,
 
 $cdir = $APP . '/research_cache';
 if (!is_dir($cdir)) { @mkdir($cdir, 0755, true); }
-$key = md5($q . '|' . $pnu);
+$key = md5('v2|' . $q . '|' . $pnu);  // 결과 형식이 바뀌면 v 를 올린다 (어제 결과가 옛 형식으로 나오지 않게)
 $cf = $cdir . '/' . $key . '.php';  // .php + 첫 줄 exit: 웹으로 열어도 내용이 보이지 않게
 if (is_file($cf) && time() - filemtime($cf) < 86400) {
     echo substr(file_get_contents($cf), strlen("<?php exit; ?>\n")); exit;
