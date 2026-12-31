@@ -25,6 +25,9 @@ HEADERS = {
     "SC-Pgm-Id": "PGJ151M01",
 }
 PAGE_SIZE = 50  # 사이트 최대
+# 매각기일 검색 범위(오늘부터 며칠 뒤까지). 비워 두면 사이트가 2주 안의 물건만 돌려준다 (2026-12-31 확인:
+# 경기도 2주 6,824행 / 30일·60일·1년 모두 10,055행 → 공고된 물건은 한 달 안에 다 들어옴). 넉넉히 60일.
+DAYS_AHEAD = 60
 GAP = 2.0       # 요청 간격(초)
 
 SEARCH_KEYS = (
@@ -101,7 +104,8 @@ class Court:
         """부동산 매각 물건 전체(모든 페이지)."""
         info = {k: "" for k in SEARCH_KEYS}
         info.update(mvprpRletDvsCd="00031R", cortAuctnSrchCondCd="0004601", rprsAdongSdCd=sd,
-                    rprsAdongSggCd=sgg, pgmId="PGJ151M01", cortStDvs="2")
+                    rprsAdongSggCd=sgg, pgmId="PGJ151M01", cortStDvs="2",
+                    bidBgngYmd=_kst_ymd(0), bidEndYmd=_kst_ymd(DAYS_AHEAD))
         rows, page = [], 1
         while True:
             body = {"dma_pageInfo": {"pageNo": page, "pageSize": PAGE_SIZE, "bfPageNo": "", "startRowNo": 1,
@@ -115,6 +119,10 @@ class Court:
                 break
             page += 1
         return rows
+
+
+def _kst_ymd(days):
+    return time.strftime("%Y%m%d", time.gmtime(time.time() + 9 * 3600 + days * 86400))
 
 
 def _area(s):
