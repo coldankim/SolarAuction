@@ -35,6 +35,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(BASE, "search_state.json")
 OUT_DIR = os.path.join(BASE, "search_out")
 KST = timezone(timedelta(hours=9))
+COURT_VER = 2  # 2: 매각기일 범위를 60일로 넓힘 (그 전에 받은 법원경매 지역은 다시 조회)
 
 # 시도 코드(법정동 앞 2자리)와 표시 이름. 이름은 옛 이름(강원도·전라북도)과 줄임말도 같은 코드로 맞춘다
 SIDO = [("11", "서울특별시"), ("26", "부산광역시"), ("27", "대구광역시"), ("28", "인천광역시"), ("29", "광주광역시"),
@@ -228,7 +229,10 @@ def collect(env, state):
                 c = sido_code(sd_name)
                 if c in scope:
                     k = f"c:{sd_cd}:{sgg_cd}"
-                    todo.append((units.get(k, {}).get("t", 0), k, "court", (sd_cd, sgg_cd, c, sgg_name)))
+                    u = units.get(k, {})
+                    # 매각기일 범위를 넓히기 전(2주만) 받은 지역은 처음 받는 지역처럼 먼저 다시 조회
+                    t = u.get("t", 0) if u.get("cv", 0) >= COURT_VER else 0
+                    todo.append((t, k, "court", (sd_cd, sgg_cd, c, sgg_name)))
         except courtauction.CourtError as e:
             log(str(e))
             court = None
@@ -272,7 +276,7 @@ def collect(env, state):
             log(f"법원경매 조회 실패 → 이번 실행은 법원경매 건너뜀: {e}")
             court_stop = True
             continue
-        units[k] = {"t": time.time(), "sd": args[0] if kind == "onbid" else args[2], "items": items}
+        units[k] = {"t": time.time(), "sd": args[0] if kind == "onbid" else args[2], "items": items, "cv": COURT_VER}
         done += 1
         log(f"{label}: {len(items)}건")
         if done % 10 == 0:
